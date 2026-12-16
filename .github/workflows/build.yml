@@ -1,0 +1,50 @@
+name: Build
+
+# Käännös mainiin tulevista koodimuutoksista (ei pelkistä dokumenteista) ja käsin
+# (Actions → Build → Run workflow). Hae valmis versio: scripts/hae-kotiruutu.ps1
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['docs/**', '**/*.md']
+  workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.3'
+          arch: win64_msvc2022_64
+          cache: true
+      - name: Configure
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release
+      - name: Build
+        run: cmake --build build --config Release --parallel --target Kotiruutu testit ikkunatestit
+      - name: Test
+        env:
+          QT_QPA_PLATFORM: offscreen
+        shell: pwsh
+        # Qt Test ei tulosta suoraan Actionsin lokiin Windowsilla: tulos tiedostoon ja näkyviin.
+        run: |
+          build/Release/testit.exe -o testit.txt,txt
+          $k = $LASTEXITCODE
+          Get-Content testit.txt
+          build/Release/ikkunatestit.exe -o ikkunatestit.txt,txt
+          $k2 = $LASTEXITCODE
+          Get-Content ikkunatestit.txt
+          if ($k -ne 0 -or $k2 -ne 0) { exit 1 }
+      - name: Package
+        shell: pwsh
+        run: scripts/paketoi.ps1 -Exe build/Release/Kotiruutu.exe -Kohde dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Kotiruutu-Windows
+          path: dist/
+          retention-days: 14

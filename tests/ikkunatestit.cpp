@@ -1,0 +1,128 @@
+// Ikkunan testit: näppäimistö, tallennus, Builds-moduuli ja gh:n vastaus (vale-gh).
+#include "paaikkuna.h"
+
+#include <QFile>
+#include <QListWidget>
+#include <QSignalSpy>
+#include <QTemporaryDir>
+#include <QTreeWidget>
+#include <QtTest>
+
+class Ikkunatestit : public QObject
+{
+    Q_OBJECT
+private slots:
+    void initTestCase()
+    {
+        QCoreApplication::setOrganizationName(QStringLiteral("Attic Workshop Test"));
+        QCoreApplication::setApplicationName(QStringLiteral("Kotiruutu Test"));
+    }
+
+    void ensimmainenKaynnistysTallentaaOletukset()
+    {
+        QTemporaryDir d;
+        const QString polku = d.filePath(QStringLiteral("k.json"));
+        Paaikkuna w(polku);
+        QVERIFY(QFile::exists(polku));
+        QVERIFY(w.linkkiLista()->count() > 0);
+        QCOMPARE(w.linkkiLista()->item(0)->text(), QStringLiteral("Apps & features (uninstall)"));
+        QCOMPARE(w.buildiLista()->topLevelItemCount(), w.sisalto().repot.size());
+    }
+
+    void lisaysSiirtoJaPoisto()
+    {
+        QTemporaryDir d;
+        const QString polku = d.filePath(QStringLiteral("k.json"));
+        {
+            Paaikkuna w(polku);
+            w.haku()->setGh(QStringLiteral("ei-gh-testeissa"));  // ei oikeita verkkohakuja
+            w.show();
+            QVERIFY(QTest::qWaitForWindowExposed(&w));
+            const int alku = w.sisalto().ohjelmat.size();
+            w.lisaaKohde(Paaikkuna::Osio::Ohjelmat, {QStringLiteral("A"), QStringLiteral("/a.exe"), {}});
+            w.lisaaKohde(Paaikkuna::Osio::Ohjelmat, {QStringLiteral("B"), QStringLiteral("/b.exe"), {}});
+            QCOMPARE(w.sisalto().ohjelmat.size(), alku + 2);
+            w.ohjelmaLista()->setFocus();
+            w.ohjelmaLista()->setCurrentRow(alku + 1);
+            QTest::keyClick(w.ohjelmaLista(), Qt::Key_Left, Qt::ControlModifier);  // B ennen A:ta
+            QCOMPARE(w.sisalto().ohjelmat.at(alku).nimi, QStringLiteral("B"));
+            QCOMPARE(w.ohjelmaLista()->currentRow(), alku);
+            w.poista(false);
+            QCOMPARE(w.sisalto().ohjelmat.size(), alku + 1);
+            QCOMPARE(w.sisalto().ohjelmat.last().nimi, QStringLiteral("A"));
+        }
+        // Säilyy uuteen käynnistykseen.
+        Paaikkuna w2(polku);
+        QCOMPARE(w2.sisalto().ohjelmat.last().nimi, QStringLiteral("A"));
+    }
+
+    void rikkinaistaTiedostoaEiKorvata()
+    {
+        QTemporaryDir d;
+        const QString polku = d.filePath(QStringLiteral("k.json"));
+        QFile f(polku);
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.write("{ rikki");
+        f.close();
+        Paaikkuna w(polku);
+        QVERIFY(w.tallennusEstetty());
+        w.lisaaKohde(Paaikkuna::Osio::Ohjelmat, {QStringLiteral("A"), QStringLiteral("/a.exe"), {}});
+        QFile g(polku);
+        QVERIFY(g.open(QIODevice::ReadOnly));
+        QCOMPARE(g.readAll(), QByteArray("{ rikki"));
+    }
+
+    void builditModuuliPoisJaTakaisin()
+    {
+        QTemporaryDir d;
+        const QString polku = d.filePath(QStringLiteral("k.json"));
+        Paaikkuna w(polku);
+        w.haku()->setGh(QStringLiteral("ei-gh-testeissa"));
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        w.asetaBuilditPaalle(false);
+        QVERIFY(!w.buildiLista()->isVisible());
+        Paaikkuna w2(polku);
+        QVERIFY(!w2.sisalto().builditPaalla);
+        w.asetaBuilditPaalle(true);
+        QVERIFY(w.buildiLista()->isVisible());
+    }
+
+#ifndef Q_OS_WIN
+    void valeGhNayttaaTilan()
+    {
+        // Vale-gh tulostaa onnistuneen ajon kaikille repoille.
+        QTemporaryDir d;
+        const QString gh = d.filePath(QStringLiteral("gh"));
+        QFile f(gh);
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.write("#!/bin/sh\necho '[{\"status\":\"completed\",\"conclusion\":\"success\",\"displayTitle\":\"ok\","
+                "\"headBranch\":\"main\",\"createdAt\":\"2026-12-16T10:00:00Z\",\"url\":\"u\"}]'\n");
+        f.close();
+        f.setPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+
+        Paaikkuna w(d.filePath(QStringLiteral("k.json")));
+        w.haku()->setGh(gh);
+        QSignalSpy spy(w.haku(), &BuildHaku::valmis);
+        w.paivitaBuildit();
+        QTRY_COMPARE_WITH_TIMEOUT(spy.count(), w.sisalto().repot.size(), 10000);
+        QCOMPARE(w.buildiLista()->topLevelItem(0)->text(2), QStringLiteral("Passed"));
+        QCOMPARE(w.buildiLista()->topLevelItem(0)->text(3), QStringLiteral("ok"));
+    }
+
+    void puuttuvaGhKerrotaan()
+    {
+        QTemporaryDir d;
+        Paaikkuna w(d.filePath(QStringLiteral("k.json")));
+        w.haku()->setGh(d.filePath(QStringLiteral("ei-gh")));
+        QSignalSpy spy(w.haku(), &BuildHaku::valmis);
+        w.paivitaBuildit();
+        QTRY_VERIFY_WITH_TIMEOUT(spy.count() >= 1, 10000);
+        QCOMPARE(w.buildiLista()->topLevelItem(0)->text(2), QStringLiteral("Error"));
+        QVERIFY(w.buildiLista()->topLevelItem(0)->text(3).contains(QStringLiteral("GitHub CLI")));
+    }
+#endif
+};
+
+QTEST_MAIN(Ikkunatestit)
+#include "ikkunatestit.moc"

@@ -1,0 +1,24 @@
+# Pikanäppäimet: varatut ja suunnitellut
+
+**Sääntö (sama kuin Lipastossa ja Ullakossa):** pikanäppäimet tarkistetaan tästä tiedostosta
+**ennen kuin uuden ominaisuuden tekeminen alkaa**. Uusi näppäin lisätään tänne samalla kun se
+otetaan käyttöön. Samat näppäimet kuin Lipastossa ja Ullakossa, kun toiminto on sama
+(Del, F2, F1, Ctrl+Shift+Enter).
+
+## Käytössä v0.1.0
+
+| Näppäin | Toiminto |
+|---|---|
+| Ctrl+1 / Ctrl+2 / Ctrl+3 | Kohdistus: Apps / Windows / Builds (myös Alt+1/2/3 ja Tab) |
+| Nuolet, Home, End | Liikkuminen osiossa |
+| Enter | Avaa: ohjelma, linkki; Builds-osiossa ajon sivu |
+| Ctrl+Shift+Enter | Näytä Resurssienhallinnassa |
+| Q | Builds: avaa repon jonotiedosto (GitHub) |
+| Ctrl+Enter | Builds: avaa repo (GitHub) |
+| Ins | Lisää (kohdistettuun osioon) |
+| F2 | Muokkaa |
+| Del | Poista kotiruudulta (kysyy; mitään ei poisteta koneelta) |
+| Ctrl+↑ / Ctrl+↓ (Apps myös Ctrl+← / →) | Siirrä valittua |
+| F5 | Päivitä buildit |
+| Ctrl+B | Builds-moduuli päälle / pois |
+| F1 | Pikanäppäimet |

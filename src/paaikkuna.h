@@ -1,0 +1,80 @@
+#pragma once
+
+#include "asetukset.h"
+#include "buildit.h"
+
+#include <QHash>
+#include <QMainWindow>
+
+class QLabel;
+class QListWidget;
+class QListWidgetItem;
+class QTimer;
+class QTreeWidget;
+class QTreeWidgetItem;
+class QWidget;
+
+// Kotiruudun ainoa näkymä: ohjelmat ylhäällä, Windowsin pikalinkit ja buildit alla
+// (docs/suunnitelma.md, osa 3).
+class Paaikkuna : public QMainWindow
+{
+    Q_OBJECT
+public:
+    enum class Osio { Ohjelmat, Linkit, Buildit };
+
+    // polku = asetustiedosto; tyhjä = oletussijainti (testit antavat oman).
+    explicit Paaikkuna(const QString &polku = {}, QWidget *parent = nullptr);
+
+    const Sisalto &sisalto() const { return m_sisalto; }
+    QListWidget *ohjelmaLista() const { return m_ohjelmat; }
+    QListWidget *linkkiLista() const { return m_linkit; }
+    QTreeWidget *buildiLista() const { return m_buildit; }
+    BuildHaku *haku() const { return m_haku; }
+    bool tallennusEstetty() const { return m_tallennusEsto; }
+
+    void lisaaKohde(Osio osio, const Kohde &k);  // raahaus ja testit
+    void paivitaBuildit();                       // F5
+    void asetaBuilditPaalle(bool paalla);        // Ctrl+B
+    void siirra(int suunta);                     // Ctrl+↑ / Ctrl+↓ kohdistetussa osiossa
+    void poista(bool kysy = true);               // Del
+
+protected:
+    void dragEnterEvent(QDragEnterEvent *e) override;
+    void dropEvent(QDropEvent *e) override;
+    void closeEvent(QCloseEvent *e) override;
+    void showEvent(QShowEvent *e) override;
+
+private:
+    QWidget *rakennaOsio(const QString &otsikko, QWidget *sisus, QLabel **otsikkoLabel = nullptr);
+    void rakennaToiminnot();
+    void taytaOhjelmat();
+    void taytaLinkit();
+    void taytaBuildit();
+    void naytaTila(QTreeWidgetItem *it, const BuildTila &t);
+    void tallenna();
+    Osio kohdistettuOsio() const;
+    QList<Kohde> &kohteet(Osio o);
+    QListWidget *lista(Osio o) const;
+
+    void avaaValittu(bool kansioon = false);
+    void avaaJono();
+    void avaaRepo();
+    void lisaa();
+    void muokkaa();
+    void naytaOhje();
+    void ilmoita(const QString &teksti, bool virhe = false);
+
+    QString m_polku;
+    Sisalto m_sisalto;
+    bool m_tallennusEsto = false;
+
+    QListWidget *m_ohjelmat = nullptr;
+    QListWidget *m_linkit = nullptr;
+    QTreeWidget *m_buildit = nullptr;
+    QWidget *m_builditOsio = nullptr;
+    BuildHaku *m_haku = nullptr;
+    QTimer *m_ajastin = nullptr;
+    QHash<QString, BuildTila> m_tilat;  // repo -> viimeisin tila
+    bool m_haettuKerran = false;
+    int m_kesken = 0;  // käynnissä olevat haut (tilarivin yhteenveto, kun kaikki valmiina)
+};
