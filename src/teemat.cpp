@@ -1,4 +1,4 @@
-// YHTEINEN TIEDOSTO Kotiruudun kanssa (ks. teemat.h).
+// YHTEINEN TIEDOSTO Kotiruudun, Ullakon ja Vihkon kesken (ks. teemat.h).
 #include "teemat.h"
 
 #include <QGuiApplication>
@@ -39,6 +39,16 @@ static QList<Teema> rakenna()
         {QStringLiteral("c64"), QStringLiteral("C64"), true,
          C(0x352a80), C(0x2a2170), C(0x6a5fc4), C(0xb4acf5), C(0xe2deff), C(0x5b4fb8),
          {C(0x9ad284), C(0xf08070), C(0xd0dc80), C(0xd0dc80), C(0x8cc8d8)}},
+        // Vihkosta (v0.2.0): perussävyt Vihkon editoriteemoista (ikkuna = Vihkon paneeli).
+        {QStringLiteral("neon"), QStringLiteral("80s Neon"), true,
+         C(0x0f0720), C(0x140a24), C(0x6a5a8a), C(0xe6dcff), C(0xffffff), C(0x4a1f6e),
+         {C(0x2de2e6), C(0xff2a6d), C(0xf9c80e), C(0xff8bd1), C(0x2de2e6)}},
+        {QStringLiteral("cga"), QStringLiteral("CGA"), true,
+         C(0x0000aa), C(0x000000), C(0x8a8a8a), C(0xffffff), C(0xffffff), C(0xaa00aa),
+         {C(0x55ff55), C(0xff5555), C(0xffff55), C(0xff55ff), C(0x55ffff)}},
+        {QStringLiteral("nakkikioski"), QStringLiteral("Nakkikioski"), true,
+         C(0x0b0e15), C(0x10131c), C(0x5a6470), C(0xdfe4e8), C(0xfff6d0), C(0x7a6000),
+         {C(0x7cc35b), C(0xe8321f), C(0xe3b505), C(0xff8a3d), C(0xffd23f)}},
         // Yksiväriteemat (Pumista): roolit kirkkaustasoina
         {QStringLiteral("amber"), QStringLiteral("Amber (VT220)"), true,
          C(0x140f08), C(0x0b0906), C(0x7a5620), C(0xe0a040), C(0xffcf7a), C(0x6e4d1c), {}},
@@ -104,7 +114,7 @@ const Teema &haeTeema(const QString &id)
     return *etsi(n);
 }
 
-static QColor sekoita(const QColor &a, const QColor &b, double t)
+QColor sekoita(const QColor &a, const QColor &b, double t)
 {
     return QColor::fromRgbF(float(a.redF() + (b.redF() - a.redF()) * t), float(a.greenF() + (b.greenF() - a.greenF()) * t),
                             float(a.blueF() + (b.blueF() - a.blueF()) * t));

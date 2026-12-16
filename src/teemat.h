@@ -5,7 +5,9 @@
 #include <QPalette>
 #include <QString>
 
-// YHTEINEN TIEDOSTO: sama teemat.h/.cpp Kotiruudussa ja Ullakossa; pidä samana (muutos molempiin).
+// YHTEINEN TIEDOSTO: sama teemat.h/.cpp Kotiruudussa, Ullakossa ja Vihkossa; pidä samana (muutos kaikkiin).
+// Yhteinen teemaluettelo (kehittäjä 16.12.2026): samat teemat samoilla tunnuksilla kaikissa ohjelmissa.
+// Vihko käyttää omia käsin tehtyjä editoriteemojaan, kun sellainen on, ja laskee muut näistä.
 // Teemamoottori (Kotiruutu v0.4.0, Ullakko v0.3.0): sama periaate kuin Pumissa. Jokaisella teemalla on perussävyt
 // (tausta, pohja, himmeä, teksti, kirkas, korostus) ja roolivärit (tilat, päivitys, linkki).
 // Yksiväriteemoissa (esim. meripihka) roolit lasketaan teeman omista kirkkaustasoista; tilan
@@ -51,5 +53,6 @@ const Teema &nykyinen();                // viimeksi kaytetty
 QColor vari(Rooli r);                   // nykyisen teeman roolin väri
 
 double kontrasti(const QColor &a, const QColor &b);  // WCAG-kontrastisuhde (1..21), testejä varten
+QColor sekoita(const QColor &a, const QColor &b, double t);  // t = 0 -> a, 1 -> b
 
 } // namespace teemat

@@ -19,6 +19,7 @@ Lue ennen muutoksia [docs/suunnitelma.md](docs/suunnitelma.md), erityisesti:
   kirjautumistaan.
 - **Värit teemamoottorista** (src/teemat.*): ei kovakoodattuja värejä, vaan paletti tai
   `teemat::vari(Rooli)`. Testi `teematLuettavia` tarkistaa jokaisen teeman kontrastit.
+  src/teemat.* on yhteinen tiedosto Ullakon ja Vihkon kanssa (pidä samana kaikissa).
 - **Muistio (Notes-moduuli):** kun kehittäjä pyytää lisäämään jotain "Kotiruudun muistioon",
   kirjoita .md-tiedosto repon `s2000591/muistio` juureen (yksi aihe per tiedosto, selkeä nimi,
   suomeksi), commitoi ja pushaa (Clauden istunnossa GitHubin API-kirjoitus ei ole sallittu, git push on).

@@ -1,5 +1,10 @@
 # Versiohistoria
 
+## v0.5.0 (16.12.2026): yhteinen teemaluettelo
+
+- Yhteinen teemaluettelo (kehittäjä 16.12.2026: "yhteinen teemaluettelo ok, hyvä idea"): samat teemat Kotiruudussa, Ullakossa ja Vihkossa (src/teemat.* yhteinen tiedosto).
+  Vihkosta uudet teemat 80s Neon, CGA ja Nakkikioski (Ctrl+Shift+T).
+
 ## v0.4.0 (16.12.2026): teemamoottori
 
 - Kehittäjä 16.12.2026: "voit tehdä teemamoottorin nyt". Sama periaate kuin Pumissa: teemalla

@@ -10,8 +10,8 @@
 ## Muutosjono (ideat, toteutetaan vasta luvalla)
 
 1. **Teemamoottori, jatko** (ideat v0.4.0:n jälkeen): (a) oma teema asetustiedostosta
-   (perussävyt ja roolivärit heksakoodeina, kuten Pumin idea 10), (b) sama teemataulukko
-   Ullakkoon ja Vihkoon, jotta teemat ovat samat kaikissa omissa ohjelmissa.
+   (perussävyt ja roolivärit heksakoodeina, kuten Pumin idea 10), (b) ~~sama teemataulukko
+   Ullakkoon ja Vihkoon~~ tehty: Ullakko v0.3.0, yhteinen luettelo Vihkon kanssa Kotiruutu v0.5.0.
 2. **Muistio, jatko:** (a) linkit omiin muistiinpanotiedostoihin koneella (avautuvat Vihkossa),
    (b) keltaiset laput suoraan kotiruudulle (Home-näkymään, samoista muistio-tiedostoista?),
    (c) markdownin näyttö (otsikot, listat) tai avaus Vihkossa, (d) haku muistiinpanoista.
