@@ -1,3 +1,4 @@
+// YHTEINEN TIEDOSTO Kotiruudun kanssa (ks. teemat.h).
 #include "teemat.h"
 
 #include <QGuiApplication>

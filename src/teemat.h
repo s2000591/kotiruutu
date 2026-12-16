@@ -5,7 +5,8 @@
 #include <QPalette>
 #include <QString>
 
-// Teemamoottori (v0.4.0): sama periaate kuin Pumissa. Jokaisella teemalla on perussävyt
+// YHTEINEN TIEDOSTO: sama teemat.h/.cpp Kotiruudussa ja Ullakossa; pidä samana (muutos molempiin).
+// Teemamoottori (Kotiruutu v0.4.0, Ullakko v0.3.0): sama periaate kuin Pumissa. Jokaisella teemalla on perussävyt
 // (tausta, pohja, himmeä, teksti, kirkas, korostus) ja roolivärit (tilat, päivitys, linkki).
 // Yksiväriteemoissa (esim. meripihka) roolit lasketaan teeman omista kirkkaustasoista; tilan
 // erottaa silloin myös merkki (✓ ✗ ●).
