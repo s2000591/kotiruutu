@@ -200,7 +200,7 @@ void Muistio::synkronoi()
     for (auto it = poistot.begin(); it != poistot.end(); ++it)
         poistaEtana(it.key(), it.value());
 
-    gh({QStringLiteral("api"), QStringLiteral("repos/%1/contents/").arg(m_repo)}, {},
+    gh({QStringLiteral("api"), QStringLiteral("repos/%1/contents").arg(m_repo)}, {},
        [this](int koodi, const QByteArray &ulos, const QByteArray &virhe) {
            if (koodi == 0) {
                kasitteleLista(ulos);

@@ -21,7 +21,8 @@ Lue ennen muutoksia [docs/suunnitelma.md](docs/suunnitelma.md), erityisesti:
   tummia tekstivärejä; värit palettiin tai kummallekin teemalle oma sävy.
 - **Muistio (Notes-moduuli):** kun kehittäjä pyytää lisäämään jotain "Kotiruudun muistioon",
   kirjoita .md-tiedosto repon `s2000591/muistio` juureen (yksi aihe per tiedosto, selkeä nimi,
-  suomeksi). Lue samasta reposta, kun hän viittaa muistioonsa. Ks. docs/suunnitelma.md osa 6.
+  suomeksi), commitoi ja pushaa (Clauden istunnossa GitHubin API-kirjoitus ei ole sallittu, git push on).
+  Lue samasta reposta, kun hän viittaa muistioonsa. Ks. docs/suunnitelma.md osa 6.
 - **Käyttöliittymä englanniksi**, dokumentit ja kommentit suomeksi.
 - **Työtapa:** kehittäjän ideoita ei toteuteta heti, vaan ne kirjataan
   ([docs/tiekartta.md](docs/tiekartta.md)), ja toteutetaan vasta luvalla. Bugit saa korjata

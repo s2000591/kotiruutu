@@ -1,5 +1,11 @@
 # Versiohistoria
 
+## v0.3.1 (16.12.2026): muistion listahaku
+
+- Muistion juurihakemiston haku osoitteella `repos/<repo>/contents` (ilman loppukauttaviivaa):
+  kanonisempi muoto, joka toimii myös välityspalvelinten läpi. Repo `s2000591/muistio` luotu, ja
+  siinä on ensimmäinen muistiinpano (Tallennusikkuna).
+
 ## v0.3.0 (16.12.2026): Päivitä ja Muistio
 
 - **Päivitä (U):** Apps- ja Builds-osiossa. Asennetun ohjelman (C:\dev\<nimi>\…exe, myös

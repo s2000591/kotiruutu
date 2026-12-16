@@ -17,7 +17,7 @@ while i < len(rest):
         k, v = rest[i + 1].split("=", 1); fields[k] = v; i += 2
     else:
         i += 1
-name = path.split("/contents/", 1)[1]
+name = path.split("/contents", 1)[1].lstrip("/")
 from urllib.parse import unquote
 name = unquote(name)
 def sha(b): return hashlib.sha1(b).hexdigest()
