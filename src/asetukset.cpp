@@ -1,4 +1,5 @@
 #include "asetukset.h"
+#include "teemat.h"
 
 #include <QDir>
 #include <QFile>
@@ -149,6 +150,7 @@ Sisalto lue(const QString &polku, bool *ok, QString *virhe)
             s.repot.append(r);
     }
     s.builditPaalla = j.value(QStringLiteral("modules")).toObject().value(QStringLiteral("builds")).toBool(true);
+    s.teema = teemat::normalisoi(j.value(QStringLiteral("theme")).toString());
     return s;
 }
 
@@ -166,6 +168,7 @@ bool kirjoita(const QString &polku, const Sisalto &s, QString *virhe)
         {QStringLiteral("apps"), kirjoitaKohteet(s.ohjelmat)},
         {QStringLiteral("links"), kirjoitaKohteet(s.linkit)},
         {QStringLiteral("repos"), repot},
+        {QStringLiteral("theme"), teemat::normalisoi(s.teema)},
         {QStringLiteral("modules"), QJsonObject{{QStringLiteral("builds"), s.builditPaalla}}},
     };
     QDir().mkpath(QFileInfo(polku).absolutePath());

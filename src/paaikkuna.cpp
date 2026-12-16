@@ -2,6 +2,7 @@
 
 #include "kaynnistys.h"
 #include "muokkaus.h"
+#include "teemat.h"
 #include "versio.h"
 
 #include <QAction>
@@ -103,6 +104,8 @@ Paaikkuna::Paaikkuna(const QString &polku, QWidget *parent)
     } else if (!oliOlemassa) {
         tallenna();  // ensimmäinen käynnistys: oletukset näkyviin tiedostoon muokattaviksi
     }
+
+    teemat::kayta(m_sisalto.teema);  // ennen näkymiä, jotta värit ovat oikein alusta asti
 
     m_ohjelmat = new QListWidget;
     m_ohjelmat->setViewMode(QListView::IconMode);
@@ -257,6 +260,7 @@ void Paaikkuna::rakennaToiminnot()
     koko(QKeySequence(Qt::Key_F5), [this] { paivitaBuildit(); });
     koko(QKeySequence(Qt::CTRL | Qt::Key_B), [this] { asetaBuilditPaalle(!m_sisalto.builditPaalla); });
     koko(QKeySequence(Qt::Key_F1), [this] { naytaOhje(); });
+    koko(QKeySequence(Qt::CTRL | Qt::Key_T), [this] { asetaTeema(teemat::seuraava(m_sisalto.teema)); });
 
     // Linkkilistan kontekstivalikkoon oletusten palautus.
     auto *palauta = new QAction(QStringLiteral("Restore default Windows links"), m_linkit);
@@ -605,9 +609,35 @@ void Paaikkuna::naytaOhje()
                        "<tr><td><b>Ctrl+arrows</b></td><td>Move the selected item</td></tr>"
                        "<tr><td><b>F5</b></td><td>Refresh builds</td></tr>"
                        "<tr><td><b>Ctrl+B</b></td><td>Builds module on / off</td></tr>"
+                       "<tr><td><b>Ctrl+T</b></td><td>Theme: Light / Dark / System</td></tr>"
                        "</table><p>Drop programs, shortcuts or folders on the window to add them.<br>"
                        "Settings: %1</p>")
             .arg(QDir::toNativeSeparators(m_polku).toHtmlEscaped()));
+}
+
+void Paaikkuna::asetaTeema(const QString &nimi)
+{
+    m_sisalto.teema = teemat::normalisoi(nimi);
+    teemat::kayta(m_sisalto.teema);
+    // Listojen omat värit (himmeät puuttuvat, tilavärit) lasketaan paletista: täytetään uudelleen.
+    taytaOhjelmat();
+    taytaLinkit();
+    for (int i = 0; i < m_buildit->topLevelItemCount(); ++i) {
+        QTreeWidgetItem *it = m_buildit->topLevelItem(i);
+        const int r = it->data(SRepo, RooliIndeksi).toInt();
+        if (r >= 0 && r < m_sisalto.repot.size())
+            naytaTila(it, m_tilat.value(m_sisalto.repot.at(r).nimi));
+    }
+    tallenna();
+    ilmoita(QStringLiteral("Theme: %1 (Ctrl+T)").arg(teemat::naytettavaNimi(m_sisalto.teema)));
+}
+
+void Paaikkuna::changeEvent(QEvent *e)
+{
+    QMainWindow::changeEvent(e);
+    // System-teema: Windowsin vaalea/tumma tila vaihtui kesken käytön.
+    if (e->type() == QEvent::ThemeChange && m_sisalto.teema == QLatin1String("system"))
+        QTimer::singleShot(0, this, [this] { asetaTeema(QStringLiteral("system")); });
 }
 
 void Paaikkuna::ilmoita(const QString &teksti, bool virhe)

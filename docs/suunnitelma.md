@@ -22,7 +22,8 @@ tärkeä alusta asti.
    tallenneta ennen kuin tiedosto on korjattu.
 4. **Ei tunnuksia.** GitHub-haut tehdään `gh`-komennolla (GitHub CLI), joka käyttää omaa
    kirjautumistaan. Kotiruutu ei tallenna tokeneita.
-5. **Luettava kummallakin teemalla.** Ei kovakoodattuja tummia tekstivärejä; tilavärit omat
+5. **Teema valittavissa, oletus vaalea** (Ctrl+T: Light / Dark / System; v0.2.0).
+   **Luettava kummallakin teemalla.** Ei kovakoodattuja tummia tekstivärejä; tilavärit omat
    sävynsä vaalealle ja tummalle (Ullakossa havaittu ongelma 16.12.2026).
 6. Käyttöliittymä englanniksi, dokumentit ja kommentit suomeksi.
 

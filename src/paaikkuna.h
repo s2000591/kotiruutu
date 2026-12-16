@@ -37,12 +37,14 @@ public:
     void asetaBuilditPaalle(bool paalla);        // Ctrl+B
     void siirra(int suunta);                     // Ctrl+↑ / Ctrl+↓ kohdistetussa osiossa
     void poista(bool kysy = true);               // Del
+    void asetaTeema(const QString &nimi);        // Ctrl+T vaihtaa seuraavaan
 
 protected:
     void dragEnterEvent(QDragEnterEvent *e) override;
     void dropEvent(QDropEvent *e) override;
     void closeEvent(QCloseEvent *e) override;
     void showEvent(QShowEvent *e) override;
+    void changeEvent(QEvent *e) override;
 
 private:
     QWidget *rakennaOsio(const QString &otsikko, QWidget *sisus, QLabel **otsikkoLabel = nullptr);

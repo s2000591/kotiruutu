@@ -1,6 +1,8 @@
 // Ikkunan testit: näppäimistö, tallennus, Builds-moduuli ja gh:n vastaus (vale-gh).
 #include "paaikkuna.h"
 
+#include <QApplication>
+
 #include <QFile>
 #include <QListWidget>
 #include <QSignalSpy>
@@ -86,6 +88,23 @@ private slots:
         QVERIFY(!w2.sisalto().builditPaalla);
         w.asetaBuilditPaalle(true);
         QVERIFY(w.buildiLista()->isVisible());
+    }
+
+    void teemaVaihtuuJaSailyy()
+    {
+        QTemporaryDir d;
+        const QString polku = d.filePath(QStringLiteral("k.json"));
+        {
+            Paaikkuna w(polku);
+            QVERIFY(QApplication::palette().color(QPalette::Base).lightness() > 200);  // oletus vaalea
+            w.asetaTeema(QStringLiteral("dark"));
+            QVERIFY(QApplication::palette().color(QPalette::Base).lightness() < 60);
+            QVERIFY(QApplication::palette().color(QPalette::Text).lightness() > 200);
+        }
+        Paaikkuna w2(polku);
+        QCOMPARE(w2.sisalto().teema, QStringLiteral("dark"));
+        w2.asetaTeema(QStringLiteral("light"));
+        QVERIFY(QApplication::palette().color(QPalette::Base).lightness() > 200);
     }
 
 #ifndef Q_OS_WIN

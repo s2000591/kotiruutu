@@ -21,4 +21,5 @@ otetaan käyttöön. Samat näppäimet kuin Lipastossa ja Ullakossa, kun toimint
 | Ctrl+↑ / Ctrl+↓ (Apps myös Ctrl+← / →) | Siirrä valittua |
 | F5 | Päivitä buildit |
 | Ctrl+B | Builds-moduuli päälle / pois |
+| Ctrl+T | Teema: Light → Dark → System (v0.2.0) |
 | F1 | Pikanäppäimet |

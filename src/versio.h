@@ -1,2 +1,2 @@
 #pragma once
-#define KOTIRUUTU_VERSIO "0.1.0"
+#define KOTIRUUTU_VERSIO "0.2.0"

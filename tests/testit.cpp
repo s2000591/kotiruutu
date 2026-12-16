@@ -2,6 +2,7 @@
 #include "asetukset.h"
 #include "buildit.h"
 #include "kaynnistys.h"
+#include "teemat.h"
 
 #include <QFile>
 #include <QTemporaryDir>
@@ -28,6 +29,21 @@ private slots:
         QCOMPARE(l.linkit, s.linkit);
         QCOMPARE(l.repot, s.repot);
         QCOMPARE(l.builditPaalla, false);
+        QCOMPARE(l.teema, QStringLiteral("light"));  // oletus
+    }
+
+    void teemaTallentuu()
+    {
+        QTemporaryDir d;
+        const QString polku = d.filePath(QStringLiteral("t.json"));
+        Sisalto s;
+        s.teema = QStringLiteral("dark");
+        QVERIFY(asetukset::kirjoita(polku, s));
+        QCOMPARE(asetukset::lue(polku).teema, QStringLiteral("dark"));
+        QCOMPARE(teemat::normalisoi(QStringLiteral("outo")), QStringLiteral("light"));
+        QCOMPARE(teemat::seuraava(QStringLiteral("light")), QStringLiteral("dark"));
+        QCOMPARE(teemat::seuraava(QStringLiteral("dark")), QStringLiteral("system"));
+        QCOMPARE(teemat::seuraava(QStringLiteral("system")), QStringLiteral("light"));
     }
 
     void puuttuvaTiedostoAntaaOletukset()

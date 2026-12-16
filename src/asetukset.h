@@ -33,6 +33,7 @@ struct Sisalto
     QList<Kohde> linkit;
     QList<Repo> repot;
     bool builditPaalla = true;  // Builds-moduuli (docs/suunnitelma.md)
+    QString teema = QStringLiteral("light");  // light / dark / system (teemat.h)
 };
 
 namespace asetukset {
