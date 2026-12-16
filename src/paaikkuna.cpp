@@ -12,6 +12,8 @@
 #include <QCoreApplication>
 #include <QCloseEvent>
 #include <QDesktopServices>
+#include <QDialog>
+#include <QDialogButtonBox>
 #include <QDir>
 #include <QDragEnterEvent>
 #include <QDropEvent>
@@ -314,6 +316,7 @@ void Paaikkuna::rakennaToiminnot()
     koko(QKeySequence(Qt::CTRL | Qt::Key_B), [this] { asetaBuilditPaalle(!m_sisalto.builditPaalla); });
     koko(QKeySequence(Qt::Key_F1), [this] { naytaOhje(); });
     koko(QKeySequence(Qt::CTRL | Qt::Key_T), [this] { asetaTeema(teemat::seuraava(m_sisalto.teema)); });
+    koko(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_T), [this] { valitseTeema(); });
 
     // Linkkilistan kontekstivalikkoon oletusten palautus.
     auto *palauta = new QAction(QStringLiteral("Restore default Windows links"), m_linkit);
@@ -348,7 +351,7 @@ void Paaikkuna::taytaOhjelmat()
                                : vihje(k));
         it->setData(RooliIndeksi, i);
         if (!kaynnistys::loytyy(k.kohde))
-            it->setForeground(palette().color(QPalette::Disabled, QPalette::Text));
+            it->setForeground(teemat::vari(teemat::Rooli::Himmea));
     }
     if (m_ohjelmat->count())
         m_ohjelmat->setCurrentRow(qBound(0, valittu, m_ohjelmat->count() - 1));
@@ -364,7 +367,7 @@ void Paaikkuna::taytaLinkit()
         it->setToolTip(vihje(k));
         it->setData(RooliIndeksi, i);
         if (!kaynnistys::loytyy(k.kohde))
-            it->setForeground(palette().color(QPalette::Disabled, QPalette::Text));
+            it->setForeground(teemat::vari(teemat::Rooli::Himmea));
     }
     if (m_linkit->count())
         m_linkit->setCurrentRow(qBound(0, valittu, m_linkit->count() - 1));
@@ -394,14 +397,14 @@ void Paaikkuna::naytaTila(QTreeWidgetItem *it, const BuildTila &t)
     it->setText(SMerkki, buildit::tilanMerkki(t.tila));
     it->setText(STila, buildit::tilanNimi(t.tila));
     // Värit luettaviksi sekä vaalealla että tummalla teemalla (Windowsin tumma tila).
-    const bool tumma = palette().color(QPalette::Base).lightness() < 128;
+    // Värit tulevat teemamoottorista (roolivärit), joten ne ovat luettavia joka teemalla.
     QColor vari = palette().color(QPalette::Text);
     if (t.tila == BuildTila::Tila::Onnistui)
-        vari = tumma ? QColor(0x3f, 0xb9, 0x50) : QColor(0x1a, 0x7f, 0x37);
+        vari = teemat::vari(teemat::Rooli::Onnistui);
     else if (t.tila == BuildTila::Tila::Epaonnistui || t.tila == BuildTila::Tila::Virhe)
-        vari = tumma ? QColor(0xf8, 0x51, 0x49) : QColor(0xcf, 0x22, 0x2e);
+        vari = teemat::vari(teemat::Rooli::Virhe);
     else if (t.tila == BuildTila::Tila::Kaynnissa || t.tila == BuildTila::Tila::Jonossa)
-        vari = tumma ? QColor(0xd2, 0x99, 0x22) : QColor(0x9a, 0x67, 0x00);
+        vari = teemat::vari(teemat::Rooli::Kaynnissa);
     it->setForeground(SMerkki, vari);
     it->setForeground(STila, vari);
     it->setText(SOtsikko, t.tila == BuildTila::Tila::Virhe ? t.virhe : t.otsikko);
@@ -417,7 +420,7 @@ void Paaikkuna::naytaTila(QTreeWidgetItem *it, const BuildTila &t)
     switch (paivityksenTila(repo)) {
     case paivitykset::Tila::Uudempi:
         it->setText(SAsennettu, QStringLiteral("↑ update (U)"));
-        it->setForeground(SAsennettu, tumma ? QColor(0xd2, 0x99, 0x22) : QColor(0x9a, 0x67, 0x00));
+        it->setForeground(SAsennettu, teemat::vari(teemat::Rooli::Paivitys));
         break;
     case paivitykset::Tila::AjanTasalla:
         it->setText(SAsennettu, QStringLiteral("up to date"));
@@ -764,6 +767,7 @@ void Paaikkuna::naytaOhje()
                        "<tr><td><b>F5</b></td><td>Refresh builds</td></tr>"
                        "<tr><td><b>Ctrl+B</b></td><td>Builds module on / off</td></tr>"
                        "<tr><td><b>Ctrl+T</b></td><td>Theme: Light / Dark / System</td></tr>"
+                       "<tr><td><b>Ctrl+Shift+T</b></td><td>All themes (arrows preview, Enter keeps, Esc cancels)</td></tr>"
                        "<tr><td><b>U</b></td><td>Apps / Builds: update (runs the repo's install script); ↑ = newer build</td></tr>"
                        "<tr><td><b>Ctrl+Shift+M</b></td><td>Notes module on / off; Ctrl+4 opens Notes</td></tr>"
                        "<tr><td><b>Notes</b></td><td>Ins new · F2 rename · Del delete · Enter edit · Esc list · Ctrl+S sync</td></tr>"
@@ -775,7 +779,14 @@ void Paaikkuna::naytaOhje()
 void Paaikkuna::asetaTeema(const QString &nimi)
 {
     m_sisalto.teema = teemat::normalisoi(nimi);
-    teemat::kayta(m_sisalto.teema);
+    naytaTeema(m_sisalto.teema);
+    tallenna();
+    ilmoita(QStringLiteral("Theme: %1 (Ctrl+T, Ctrl+Shift+T: all themes)").arg(teemat::naytettavaNimi(m_sisalto.teema)));
+}
+
+void Paaikkuna::naytaTeema(const QString &nimi)
+{
+    teemat::kayta(nimi);
     // Listojen omat värit (himmeät puuttuvat, tilavärit) lasketaan paletista: täytetään uudelleen.
     taytaOhjelmat();
     taytaLinkit();
@@ -785,22 +796,61 @@ void Paaikkuna::asetaTeema(const QString &nimi)
         if (r >= 0 && r < m_sisalto.repot.size())
             naytaTila(it, m_tilat.value(m_sisalto.repot.at(r).nimi));
     }
-    tallenna();
-    ilmoita(QStringLiteral("Theme: %1 (Ctrl+T)").arg(teemat::naytettavaNimi(m_sisalto.teema)));
+}
+
+void Paaikkuna::valitseTeema()
+{
+    // Teemavalitsin (v0.4.0): pelkkä näppäimellä aukeava ikkuna, ei valikkoja eikä näkyviä nappeja
+    // kotiruudulla. Nuolet esikatselevat heti, Enter pitää, Esc palauttaa entisen.
+    QDialog d(this);
+    d.setWindowTitle(QStringLiteral("Theme"));
+    auto *lista = new QListWidget(&d);
+    auto lisaa = [lista](const QString &id) {
+        auto *it = new QListWidgetItem(teemat::naytettavaNimi(id), lista);
+        it->setData(Qt::UserRole, id);
+    };
+    lisaa(QStringLiteral("system"));
+    for (const teemat::Teema &t : teemat::kaikki())
+        lisaa(t.id);
+    const QString alkuperainen = m_sisalto.teema;
+    for (int i = 0; i < lista->count(); ++i)
+        if (lista->item(i)->data(Qt::UserRole).toString() == alkuperainen)
+            lista->setCurrentRow(i);
+    auto *napit = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &d);
+    connect(napit, &QDialogButtonBox::accepted, &d, &QDialog::accept);
+    connect(napit, &QDialogButtonBox::rejected, &d, &QDialog::reject);
+    connect(lista, &QListWidget::itemActivated, &d, &QDialog::accept);
+    auto *asettelu = new QVBoxLayout(&d);
+    asettelu->addWidget(new QLabel(QStringLiteral("Arrows preview · Enter keeps · Esc cancels"), &d));
+    asettelu->addWidget(lista);
+    asettelu->addWidget(napit);
+    m_esikatselu = true;
+    connect(lista, &QListWidget::currentItemChanged, &d, [this](QListWidgetItem *it) {
+        if (it)
+            naytaTeema(it->data(Qt::UserRole).toString());
+    });
+    m_teemaValitsin = &d;
+    lista->setFocus();
+    const bool ok = d.exec() == QDialog::Accepted && lista->currentItem();
+    m_teemaValitsin = nullptr;
+    m_esikatselu = false;
+    if (ok)
+        asetaTeema(lista->currentItem()->data(Qt::UserRole).toString());
+    else
+        naytaTeema(alkuperainen);
 }
 
 void Paaikkuna::changeEvent(QEvent *e)
 {
     QMainWindow::changeEvent(e);
     // System-teema: Windowsin vaalea/tumma tila vaihtui kesken käytön.
-    if (e->type() == QEvent::ThemeChange && m_sisalto.teema == QLatin1String("system"))
+    if (e->type() == QEvent::ThemeChange && m_sisalto.teema == QLatin1String("system") && !m_esikatselu)
         QTimer::singleShot(0, this, [this] { asetaTeema(QStringLiteral("system")); });
 }
 
 void Paaikkuna::ilmoita(const QString &teksti, bool virhe)
 {
-    const bool tumma = palette().color(QPalette::Window).lightness() < 128;
-    statusBar()->setStyleSheet(virhe ? (tumma ? QStringLiteral("color: #f85149;") : QStringLiteral("color: #cf222e;"))
+    statusBar()->setStyleSheet(virhe ? QStringLiteral("color: %1;").arg(teemat::vari(teemat::Rooli::Virhe).name())
                                      : QString());
     statusBar()->showMessage(teksti, virhe ? 8000 : 4000);
 }

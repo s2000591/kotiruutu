@@ -22,6 +22,7 @@ otetaan käyttöön. Samat näppäimet kuin Lipastossa ja Ullakossa, kun toimint
 | F5 | Päivitä buildit |
 | Ctrl+B | Builds-moduuli päälle / pois |
 | Ctrl+T | Teema: Light → Dark → System (v0.2.0) |
+| Ctrl+Shift+T | Teemavalitsin: nuolet esikatselevat, Enter pitää, Esc peruu (v0.4.0) |
 | U | Apps / Builds: päivitä (ajaa repon hae-*.ps1:n) (v0.3.0) |
 | Ctrl+4 | Notes-välilehti (kun moduuli päällä) (v0.3.0) |
 | Ctrl+Shift+M | Notes-moduuli päälle / pois (v0.3.0) |

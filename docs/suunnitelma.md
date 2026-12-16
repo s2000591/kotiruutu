@@ -23,6 +23,11 @@ tärkeä alusta asti.
 4. **Ei tunnuksia.** GitHub-haut tehdään `gh`-komennolla (GitHub CLI), joka käyttää omaa
    kirjautumistaan. Kotiruutu ei tallenna tokeneita.
 5. **Teema valittavissa, oletus vaalea** (Ctrl+T: Light / Dark / System; v0.2.0).
+   **Teemamoottori (v0.4.0):** src/teemat.* (perussävyt + roolivärit, kuten Pumissa). Uusia värejä
+   ei kovakoodata: käytetään `teemat::vari(Rooli)`. Uusi teema lisätään taulukkoon, ja testi
+   tarkistaa sen luettavuuden. Teemavalitsin (Ctrl+Shift+T) ei ole erillinen moduuli: se on
+   olemassa olevan teema-asetuksen laajennus, aukeaa vain näppäimellä eikä lisää kotiruudulle
+   valikoita tai nappeja.
    **Luettava kummallakin teemalla.** Ei kovakoodattuja tummia tekstivärejä; tilavärit omat
    sävynsä vaalealle ja tummalle (Ullakossa havaittu ongelma 16.12.2026).
 6. Käyttöliittymä englanniksi, dokumentit ja kommentit suomeksi.

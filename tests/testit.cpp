@@ -3,6 +3,8 @@
 #include "buildit.h"
 #include "kaynnistys.h"
 #include "teemat.h"
+
+#include <QSet>
 #include "muistio.h"
 #include "paivitykset.h"
 
@@ -91,6 +93,36 @@ private slots:
         QCOMPARE(teemat::seuraava(QStringLiteral("light")), QStringLiteral("dark"));
         QCOMPARE(teemat::seuraava(QStringLiteral("dark")), QStringLiteral("system"));
         QCOMPARE(teemat::seuraava(QStringLiteral("system")), QStringLiteral("light"));
+        QCOMPARE(teemat::seuraava(QStringLiteral("nord")), QStringLiteral("light"));  // muut teemat -> Light
+        QCOMPARE(teemat::normalisoi(QStringLiteral(" Nord ")), QStringLiteral("nord"));
+        QCOMPARE(teemat::naytettavaNimi(QStringLiteral("amber")), QStringLiteral("Amber (VT220)"));
+    }
+
+    void teematLuettavia()
+    {
+        // Teemamoottori v0.4.0: jokainen teema luettava (WCAG: teksti 4.5:1, tilavärit 3:1).
+        QSet<QString> idt;
+        for (const teemat::Teema &t : teemat::kaikki()) {
+            QVERIFY2(!idt.contains(t.id), qPrintable(t.id));
+            idt.insert(t.id);
+            QCOMPARE(teemat::normalisoi(t.id), t.id);
+            QVERIFY(t.roolit.isEmpty() || t.roolit.size() == 5);
+            const auto tarkista = [&](const QColor &a, const QColor &b, double min, const char *mika) {
+                const double k = teemat::kontrasti(a, b);
+                QVERIFY2(k >= min, qPrintable(QStringLiteral("%1 %2: %3").arg(t.id, QLatin1String(mika)).arg(k, 0, 'f', 2)));
+            };
+            tarkista(t.teksti, t.pohja, 4.5, "text/base");
+            tarkista(t.teksti, t.tausta, 4.5, "text/window");
+            for (auto r : {teemat::Rooli::Onnistui, teemat::Rooli::Virhe, teemat::Rooli::Kaynnissa,
+                           teemat::Rooli::Paivitys, teemat::Rooli::Linkki})
+                tarkista(teemat::rooliVari(t, r), t.pohja, 3.0, "role/base");
+            tarkista(teemat::rooliVari(t, teemat::Rooli::Virhe), t.tausta, 3.0, "error/window");
+            const QPalette p = teemat::paletti(t);
+            tarkista(p.color(QPalette::HighlightedText), p.color(QPalette::Highlight), 3.0, "selection");
+            QCOMPARE(t.tumma, t.pohja.lightness() < 128);
+        }
+        QVERIFY(idt.contains(QStringLiteral("light")) && idt.contains(QStringLiteral("dark")));
+        QCOMPARE(teemat::haeTeema(QStringLiteral("outo")).id, QStringLiteral("light"));
     }
 
     void puuttuvaTiedostoAntaaOletukset()

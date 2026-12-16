@@ -1,5 +1,18 @@
 # Versiohistoria
 
+## v0.4.0 (16.12.2026): teemamoottori
+
+- Kehittäjä 16.12.2026: "voit tehdä teemamoottorin nyt". Sama periaate kuin Pumissa: teemalla
+  perussävyt (tausta, pohja, himmeä, teksti, kirkas, korostus) ja roolivärit (Onnistui, Virhe,
+  Käynnissä, Päivitys, Linkki, Himmeä). Yksiväriteemoissa roolit kirkkaustasoista.
+- Teemat: Light (oletus), Dark, Paper, Solarized Light, Solarized Dark, Nord, C64,
+  Amber (VT220), Green phosphor; lisäksi System (Light tai Dark Windowsin mukaan).
+- Ctrl+T kiertää edelleen Light → Dark → System. **Ctrl+Shift+T** avaa teemavalitsimen:
+  nuolet esikatselevat heti, Enter pitää, Esc palauttaa entisen.
+- Kaikki kovakoodatut tilavärit (Builds, ↑ update, tilarivin virhe) tulevat nyt rooleista.
+- Testi `teematLuettavia`: jokaisessa teemassa teksti vähintään 4.5:1 ja tilavärit 3:1
+  pohjaa vasten (WCAG), valitun rivin teksti erottuu korostuksesta.
+
 ## v0.3.1 (16.12.2026): muistion listahaku
 
 - Muistion juurihakemiston haku osoitteella `repos/<repo>/contents` (ilman loppukauttaviivaa):

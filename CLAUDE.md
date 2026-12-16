@@ -17,8 +17,8 @@ Lue ennen muutoksia [docs/suunnitelma.md](docs/suunnitelma.md), erityisesti:
   tiedostoa. Rikkinäistä asetustiedostoa ei korvata huomaamatta.
 - **Ei tallenna tunnuksia:** GitHub-tiedot haetaan `gh`-komennolla, joka käyttää omaa
   kirjautumistaan.
-- **Värit luettaviksi sekä vaalealla että tummalla teemalla** (Windowsin tumma tila): ei kovakoodattuja
-  tummia tekstivärejä; värit palettiin tai kummallekin teemalle oma sävy.
+- **Värit teemamoottorista** (src/teemat.*): ei kovakoodattuja värejä, vaan paletti tai
+  `teemat::vari(Rooli)`. Testi `teematLuettavia` tarkistaa jokaisen teeman kontrastit.
 - **Muistio (Notes-moduuli):** kun kehittäjä pyytää lisäämään jotain "Kotiruudun muistioon",
   kirjoita .md-tiedosto repon `s2000591/muistio` juureen (yksi aihe per tiedosto, selkeä nimi,
   suomeksi), commitoi ja pushaa (Clauden istunnossa GitHubin API-kirjoitus ei ole sallittu, git push on).

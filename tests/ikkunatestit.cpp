@@ -6,7 +6,9 @@
 #include "muistio.h"
 #include "muistionakyma.h"
 
+#include <QDialog>
 #include <QFile>
+#include <QTimer>
 #include <QListWidget>
 #include <QSignalSpy>
 #include <QTemporaryDir>
@@ -130,6 +132,39 @@ private slots:
         QCOMPARE(w2.sisalto().teema, QStringLiteral("dark"));
         w2.asetaTeema(QStringLiteral("light"));
         QVERIFY(QApplication::palette().color(QPalette::Base).lightness() > 200);
+    }
+
+    void teemavalitsinNappaimistolla()
+    {
+        QTemporaryDir d;
+        const QString polku = d.filePath(QStringLiteral("k.json"));
+        Paaikkuna w(polku);
+        w.asetaTeema(QStringLiteral("light"));
+        // Esc: esikatselu peruuntuu, teema ennallaan.
+        QTimer::singleShot(0, &w, [&w] {
+            QDialog *v = w.teemaValitsin();
+            QVERIFY(v);
+            auto *l = v->findChild<QListWidget *>();
+            QTest::keyClick(l, Qt::Key_Down);  // Light -> Dark (esikatselu)
+            QVERIFY(QApplication::palette().color(QPalette::Base).lightness() < 60);
+            QTest::keyClick(l, Qt::Key_Escape);
+        });
+        w.valitseTeema();
+        QCOMPARE(w.sisalto().teema, QStringLiteral("light"));
+        QVERIFY(QApplication::palette().color(QPalette::Base).lightness() > 200);
+        // Nuolet + Enter: valittu teema jää ja tallentuu.
+        QTimer::singleShot(0, &w, [&w] {
+            auto *l = w.teemaValitsin()->findChild<QListWidget *>();
+            for (int i = 0; i < l->count(); ++i)
+                if (l->item(i)->data(Qt::UserRole).toString() == QLatin1String("nord"))
+                    l->setCurrentRow(i);
+            QTest::keyClick(l, Qt::Key_Return);
+        });
+        w.valitseTeema();
+        QCOMPARE(w.sisalto().teema, QStringLiteral("nord"));
+        Paaikkuna w2(polku);
+        QCOMPARE(w2.sisalto().teema, QStringLiteral("nord"));
+        w2.asetaTeema(QStringLiteral("light"));
     }
 
 #ifndef Q_OS_WIN

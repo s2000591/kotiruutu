@@ -7,6 +7,7 @@
 #include <QHash>
 #include <QMainWindow>
 
+class QDialog;
 class QLabel;
 class QListWidget;
 class QListWidgetItem;
@@ -42,7 +43,8 @@ public:
     void asetaBuilditPaalle(bool paalla);        // Ctrl+B
     void siirra(int suunta);                     // Ctrl+↑ / Ctrl+↓ kohdistetussa osiossa
     void poista(bool kysy = true);               // Del
-    void asetaTeema(const QString &nimi);        // Ctrl+T vaihtaa seuraavaan
+    void asetaTeema(const QString &nimi);        // Ctrl+T vaihtaa seuraavaan; tallentaa
+    void valitseTeema();                         // Ctrl+Shift+T: teemavalitsin (esikatselu nuolilla)
     void asetaMuistioPaalle(bool paalla);        // Ctrl+Shift+M
     void paivita();                              // U: valitun ohjelman / repon hae-skripti
     Muistio *muistio() const { return m_muistio; }
@@ -76,6 +78,12 @@ private:
     void lisaa();
     void muokkaa();
     void naytaOhje();
+    void naytaTeema(const QString &nimi);  // käyttää teemaa ja värittää listat, ei tallenna
+    bool m_esikatselu = false;             // teemavalitsin auki: Windowsin ThemeChange ei palauta teemaa
+public:
+    QDialog *teemaValitsin() const { return m_teemaValitsin; }  // testejä varten
+private:
+    QDialog *m_teemaValitsin = nullptr;
     void ilmoita(const QString &teksti, bool virhe = false);
 
     QString m_polku;
