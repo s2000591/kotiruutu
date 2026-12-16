@@ -151,6 +151,11 @@ Sisalto lue(const QString &polku, bool *ok, QString *virhe)
     }
     s.builditPaalla = j.value(QStringLiteral("modules")).toObject().value(QStringLiteral("builds")).toBool(true);
     s.teema = teemat::normalisoi(j.value(QStringLiteral("theme")).toString());
+    const QJsonObject moduulit = j.value(QStringLiteral("modules")).toObject();
+    s.muistioPaalla = moduulit.value(QStringLiteral("notes")).toBool(false);
+    const QString mr = j.value(QStringLiteral("notesRepo")).toString();
+    if (!mr.isEmpty())
+        s.muistioRepo = mr;
     return s;
 }
 
@@ -169,7 +174,8 @@ bool kirjoita(const QString &polku, const Sisalto &s, QString *virhe)
         {QStringLiteral("links"), kirjoitaKohteet(s.linkit)},
         {QStringLiteral("repos"), repot},
         {QStringLiteral("theme"), teemat::normalisoi(s.teema)},
-        {QStringLiteral("modules"), QJsonObject{{QStringLiteral("builds"), s.builditPaalla}}},
+        {QStringLiteral("notesRepo"), s.muistioRepo},
+        {QStringLiteral("modules"), QJsonObject{{QStringLiteral("builds"), s.builditPaalla}, {QStringLiteral("notes"), s.muistioPaalla}}},
     };
     QDir().mkpath(QFileInfo(polku).absolutePath());
     // QSaveFile: kirjoitus väliaikaistiedostoon ja vaihto vasta lopuksi, joten kaatuminen

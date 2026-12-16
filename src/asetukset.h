@@ -34,6 +34,8 @@ struct Sisalto
     QList<Repo> repot;
     bool builditPaalla = true;  // Builds-moduuli (docs/suunnitelma.md)
     QString teema = QStringLiteral("light");  // light / dark / system (teemat.h)
+    bool muistioPaalla = false;  // Notes-moduuli (oletuksena pois)
+    QString muistioRepo = QStringLiteral("s2000591/muistio");
 };
 
 namespace asetukset {

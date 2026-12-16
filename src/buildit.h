@@ -43,10 +43,13 @@ public:
     void hae(const QString &repo);
     // gh:n sijainti; oletus "gh" (PATH). Testit vaihtavat tämän.
     void setGh(const QString &ohjelma) { m_gh = ohjelma; }
+    // Lisäehdot gh run listille, esim. vain onnistuneet mainin Build-ajot (Päivitä).
+    void setSuodatin(const QStringList &ehdot) { m_suodatin = ehdot; }
 
 signals:
     void valmis(const QString &repo, const BuildTila &tila);
 
 private:
     QString m_gh = QStringLiteral("gh");
+    QStringList m_suodatin;
 };

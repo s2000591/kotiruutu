@@ -1,12 +1,15 @@
 #include "paaikkuna.h"
 
 #include "kaynnistys.h"
+#include "muistio.h"
+#include "muistionakyma.h"
 #include "muokkaus.h"
 #include "teemat.h"
 #include "versio.h"
 
 #include <QAction>
 #include <QApplication>
+#include <QCoreApplication>
 #include <QCloseEvent>
 #include <QDesktopServices>
 #include <QDir>
@@ -24,6 +27,7 @@
 #include <QSettings>
 #include <QShortcut>
 #include <QSplitter>
+#include <QTabWidget>
 #include <QStatusBar>
 #include <QStyle>
 #include <QTime>
@@ -35,7 +39,7 @@
 namespace {
 
 // Builds-listan sarakkeet
-enum Sarake { SMerkki, SRepo, STila, SOtsikko, SHaara, SAika, SJono, SMaara };
+enum Sarake { SMerkki, SRepo, STila, SOtsikko, SHaara, SAika, SJono, SAsennettu, SMaara };
 
 constexpr int RooliIndeksi = Qt::UserRole + 1;
 constexpr int PaivitysVali = 10 * 60 * 1000;  // buildit 10 min välein, kun ikkuna on auki
@@ -125,13 +129,13 @@ Paaikkuna::Paaikkuna(const QString &polku, QWidget *parent)
     m_buildit->setColumnCount(SMaara);
     m_buildit->setHeaderLabels({QString(), QStringLiteral("Repository"), QStringLiteral("Status"),
                                 QStringLiteral("Last run"), QStringLiteral("Branch"), QStringLiteral("When"),
-                                QStringLiteral("Queue")});
+                                QStringLiteral("Queue"), QStringLiteral("Installed")});
     m_buildit->setRootIsDecorated(false);
     m_buildit->setUniformRowHeights(true);
     m_buildit->setAllColumnsShowFocus(true);
     m_buildit->header()->setStretchLastSection(false);
     m_buildit->header()->setSectionResizeMode(SOtsikko, QHeaderView::Stretch);
-    for (int s : {SMerkki, SRepo, STila, SHaara, SAika, SJono})
+    for (int s : {SMerkki, SRepo, STila, SHaara, SAika, SJono, SAsennettu})
         m_buildit->header()->setSectionResizeMode(s, QHeaderView::ResizeToContents);
 
     for (QAbstractItemView *v : {static_cast<QAbstractItemView *>(m_ohjelmat),
@@ -156,7 +160,38 @@ Paaikkuna::Paaikkuna(const QString &polku, QWidget *parent)
     pystyssa->addWidget(alarivi);
     pystyssa->setStretchFactor(0, 1);
     pystyssa->setStretchFactor(1, 2);
-    setCentralWidget(pystyssa);
+    m_koti = pystyssa;
+
+    // Notes-moduuli: muistio GitHub-repossa (docs/suunnitelma.md, osa 6).
+    m_muistio = new Muistio(this);
+    m_muistio->setRepo(m_sisalto.muistioRepo);
+    m_muistioNakyma = new MuistioNakyma(m_muistio);
+    connect(m_muistioNakyma, &MuistioNakyma::ilmoitus, this, [this](const QString &t, bool v) { ilmoita(t, v); });
+
+    m_valilehdet = new QTabWidget;
+    m_valilehdet->setDocumentMode(true);
+    m_valilehdet->setTabBarAutoHide(true);  // pelkkä Home: ei välilehtipalkkia
+    m_valilehdet->addTab(m_koti, QStringLiteral("Home"));
+    setCentralWidget(m_valilehdet);
+
+    m_paivitysHaku = new BuildHaku(this);
+    m_paivitysHaku->setSuodatin({QStringLiteral("-w"), QStringLiteral("Build"), QStringLiteral("-b"), QStringLiteral("main"),
+                                 QStringLiteral("-s"), QStringLiteral("success")});
+    connect(m_paivitysHaku, &BuildHaku::valmis, this, [this](const QString &repo, const BuildTila &t) {
+        if (t.tila == BuildTila::Tila::Onnistui)
+            m_uusinOnnistunut.insert(repo, t.aika);
+        taytaOhjelmat();
+        for (int i = 0; i < m_buildit->topLevelItemCount(); ++i) {
+            QTreeWidgetItem *it = m_buildit->topLevelItem(i);
+            const int r = it->data(SRepo, RooliIndeksi).toInt();
+            if (r >= 0 && r < m_sisalto.repot.size())
+                naytaTila(it, m_tilat.value(m_sisalto.repot.at(r).nimi));
+        }
+    });
+    m_skripti = new SkriptinAjo(this);
+    connect(m_skripti, &SkriptinAjo::valmis, this, [this](const QString &, bool ok, const QString &viesti) {
+        ilmoita(viesti, !ok);
+    });
 
     m_haku = new BuildHaku(this);
     connect(m_haku, &BuildHaku::valmis, this, [this](const QString &repo, const BuildTila &t) {
@@ -188,6 +223,10 @@ Paaikkuna::Paaikkuna(const QString &polku, QWidget *parent)
     taytaLinkit();
     taytaBuildit();
     asetaBuilditPaalle(m_sisalto.builditPaalla);
+    if (m_sisalto.muistioPaalla) {
+        m_sisalto.muistioPaalla = false;
+        asetaMuistioPaalle(true);
+    }
 
     statusBar()->showMessage(QStringLiteral("F1 shortcuts · drag programs, shortcuts or folders here to add them"));
 
@@ -237,6 +276,8 @@ void Paaikkuna::rakennaToiminnot()
     teko(QStringLiteral("Open queue file"), QKeySequence(Qt::Key_Q), [this] { avaaJono(); }, {m_buildit});
     teko(QStringLiteral("Open repository"), QKeySequence(Qt::CTRL | Qt::Key_Return), [this] { avaaRepo(); },
          {m_buildit});
+    teko(QStringLiteral("Update (run install script)"), QKeySequence(Qt::Key_U), [this] { paivita(); },
+         {m_ohjelmat, m_buildit});
     teko(QStringLiteral("Add…"), QKeySequence(Qt::Key_Insert), [this] { lisaa(); }, kaikki);
     teko(QStringLiteral("Edit…"), QKeySequence(Qt::Key_F2), [this] { muokkaa(); }, kaikki);
     teko(QStringLiteral("Move up"), QKeySequence(Qt::CTRL | Qt::Key_Up), [this] { siirra(-1); }, kaikki);
@@ -251,13 +292,25 @@ void Paaikkuna::rakennaToiminnot()
         auto *s = new QShortcut(n, this);
         connect(s, &QShortcut::activated, this, f);
     };
-    koko(QKeySequence(Qt::CTRL | Qt::Key_1), [this] { m_ohjelmat->setFocus(); });
-    koko(QKeySequence(Qt::CTRL | Qt::Key_2), [this] { m_linkit->setFocus(); });
+    koko(QKeySequence(Qt::CTRL | Qt::Key_1), [this] { m_valilehdet->setCurrentWidget(m_koti); m_ohjelmat->setFocus(); });
+    koko(QKeySequence(Qt::CTRL | Qt::Key_2), [this] { m_valilehdet->setCurrentWidget(m_koti); m_linkit->setFocus(); });
     koko(QKeySequence(Qt::CTRL | Qt::Key_3), [this] {
-        if (m_builditOsio->isVisible())
+        m_valilehdet->setCurrentWidget(m_koti);
+        if (m_sisalto.builditPaalla)
             m_buildit->setFocus();
     });
-    koko(QKeySequence(Qt::Key_F5), [this] { paivitaBuildit(); });
+    koko(QKeySequence(Qt::CTRL | Qt::Key_4), [this] {
+        if (!m_sisalto.muistioPaalla)
+            return;
+        m_valilehdet->setCurrentWidget(m_muistioNakyma);
+        m_muistioNakyma->kohdista();
+    });
+    koko(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_M), [this] { asetaMuistioPaalle(!m_sisalto.muistioPaalla); });
+    koko(QKeySequence(Qt::Key_F5), [this] {
+        paivitaBuildit();
+        if (m_sisalto.muistioPaalla)
+            m_muistio->synkronoi();
+    });
     koko(QKeySequence(Qt::CTRL | Qt::Key_B), [this] { asetaBuilditPaalle(!m_sisalto.builditPaalla); });
     koko(QKeySequence(Qt::Key_F1), [this] { naytaOhje(); });
     koko(QKeySequence(Qt::CTRL | Qt::Key_T), [this] { asetaTeema(teemat::seuraava(m_sisalto.teema)); });
@@ -287,8 +340,12 @@ void Paaikkuna::taytaOhjelmat()
     m_ohjelmat->clear();
     for (int i = 0; i < m_sisalto.ohjelmat.size(); ++i) {
         const Kohde &k = m_sisalto.ohjelmat.at(i);
-        auto *it = new QListWidgetItem(kuvake(k), k.nimi, m_ohjelmat);
-        it->setToolTip(vihje(k));
+        const paivitykset::Lahde lahde = paivitykset::ohjelmanLahde(k.kohde);
+        const bool uudempi = lahde.kelpaa() && paivityksenTila(lahde.repo) == paivitykset::Tila::Uudempi;
+        auto *it = new QListWidgetItem(kuvake(k), uudempi ? k.nimi + QStringLiteral(" ↑") : k.nimi, m_ohjelmat);
+        it->setToolTip(uudempi ? vihje(k) + QStringLiteral("\nNewer build available (%1): U to update")
+                                             .arg(buildit::ika(m_uusinOnnistunut.value(lahde.repo), QDateTime::currentDateTimeUtc()))
+                               : vihje(k));
         it->setData(RooliIndeksi, i);
         if (!kaynnistys::loytyy(k.kohde))
             it->setForeground(palette().color(QPalette::Disabled, QPalette::Text));
@@ -354,13 +411,109 @@ void Paaikkuna::naytaTila(QTreeWidgetItem *it, const BuildTila &t)
     it->setText(SHaara, t.haara);
     it->setText(SAika, buildit::ika(t.aika, QDateTime::currentDateTimeUtc()));
     it->setToolTip(SAika, t.aika.isValid() ? t.aika.toLocalTime().toString(QStringLiteral("d.M.yyyy HH:mm")) : QString());
+
+    const int r = it->data(SRepo, RooliIndeksi).toInt();
+    const QString repo = r >= 0 && r < m_sisalto.repot.size() ? m_sisalto.repot.at(r).nimi : QString();
+    switch (paivityksenTila(repo)) {
+    case paivitykset::Tila::Uudempi:
+        it->setText(SAsennettu, QStringLiteral("↑ update (U)"));
+        it->setForeground(SAsennettu, tumma ? QColor(0xd2, 0x99, 0x22) : QColor(0x9a, 0x67, 0x00));
+        break;
+    case paivitykset::Tila::AjanTasalla:
+        it->setText(SAsennettu, QStringLiteral("up to date"));
+        it->setForeground(SAsennettu, palette().color(QPalette::Text));
+        break;
+    default:
+        it->setText(SAsennettu, QString());
+    }
+    it->setToolTip(SAsennettu, asennettuExe(repo).isEmpty() ? QStringLiteral("Not installed in C:\\dev")
+                                                           : QDir::toNativeSeparators(asennettuExe(repo)));
+}
+
+QString Paaikkuna::asennettuExe(const QString &repo) const
+{
+    if (repo.isEmpty())
+        return {};
+    for (const Kohde &k : m_sisalto.ohjelmat)
+        if (paivitykset::ohjelmanLahde(k.kohde).repo.compare(repo, Qt::CaseInsensitive) == 0
+            && QFileInfo::exists(asetukset::laajennaYmparisto(k.kohde)))
+            return asetukset::laajennaYmparisto(k.kohde);
+    // Kotiruutu itse, kun se ajetaan hae-kotiruutu.ps1:n kansiosta.
+    const QString itse = QCoreApplication::applicationFilePath();
+    if (paivitykset::ohjelmanLahde(itse).repo.compare(repo, Qt::CaseInsensitive) == 0)
+        return itse;
+    return {};
+}
+
+paivitykset::Tila Paaikkuna::paivityksenTila(const QString &repo) const
+{
+    const QString exe = asennettuExe(repo);
+    if (exe.isEmpty())
+        return paivitykset::Tila::EiAsennettu;
+    return paivitykset::vertaa(QFileInfo(exe).lastModified().toUTC(), m_uusinOnnistunut.value(repo));
+}
+
+void Paaikkuna::haePaivitykset()
+{
+    QStringList repot;
+    for (const Kohde &k : m_sisalto.ohjelmat) {
+        const auto l = paivitykset::ohjelmanLahde(k.kohde);
+        if (l.kelpaa() && !repot.contains(l.repo, Qt::CaseInsensitive) && !asennettuExe(l.repo).isEmpty())
+            repot.append(l.repo);
+    }
+    for (const Repo &r : m_sisalto.repot)
+        if (!repot.contains(r.nimi, Qt::CaseInsensitive) && !asennettuExe(r.nimi).isEmpty())
+            repot.append(r.nimi);
+    for (const QString &r : repot)
+        m_paivitysHaku->hae(r);
+}
+
+void Paaikkuna::paivita()
+{
+    paivitykset::Lahde lahde;
+    if (kohdistettuOsio() == Osio::Buildit) {
+        if (QTreeWidgetItem *it = m_buildit->currentItem())
+            lahde = paivitykset::reponLahde(m_sisalto.repot.at(it->data(SRepo, RooliIndeksi).toInt()).nimi);
+    } else if (QListWidgetItem *it = m_ohjelmat->currentItem()) {
+        lahde = paivitykset::ohjelmanLahde(m_sisalto.ohjelmat.at(it->data(RooliIndeksi).toInt()).kohde);
+        if (!lahde.kelpaa()) {
+            ilmoita(QStringLiteral("U works for programs installed in C:\\dev\\<name> by a hae-*.ps1 script"), true);
+            return;
+        }
+    }
+    if (!lahde.kelpaa())
+        return;
+    ilmoita(QStringLiteral("Getting %1 from %2…").arg(lahde.skripti, lahde.repo));
+    m_skripti->aja(lahde);
+}
+
+void Paaikkuna::asetaMuistioPaalle(bool paalla)
+{
+    const bool muuttui = m_sisalto.muistioPaalla != paalla;
+    m_sisalto.muistioPaalla = paalla;
+    const int i = m_valilehdet->indexOf(m_muistioNakyma);
+    if (paalla && i < 0) {
+        m_valilehdet->addTab(m_muistioNakyma, QStringLiteral("Notes"));
+        m_muistio->lataaValimuisti();
+        m_muistio->synkronoi();
+    } else if (!paalla && i >= 0) {
+        m_valilehdet->removeTab(i);
+        m_muistio->synkronoi();  // lähettää vielä odottavat muutokset
+    }
+    if (muuttui) {
+        tallenna();
+        ilmoita(paalla ? QStringLiteral("Notes module on (Ctrl+4 opens, Ctrl+Shift+M turns off)")
+                       : QStringLiteral("Notes module off (Ctrl+Shift+M)"));
+    }
 }
 
 void Paaikkuna::paivitaBuildit()
 {
-    if (!m_sisalto.builditPaalla)
-        return;
     m_haettuKerran = true;
+    if (!m_sisalto.builditPaalla) {
+        haePaivitykset();  // Apps-osion ↑-merkit toimivat ilman Builds-moduuliakin
+        return;
+    }
     for (int i = 0; i < m_buildit->topLevelItemCount(); ++i) {
         QTreeWidgetItem *it = m_buildit->topLevelItem(i);
         it->setText(SMerkki, buildit::tilanMerkki(BuildTila::Tila::Haetaan));
@@ -368,6 +521,7 @@ void Paaikkuna::paivitaBuildit()
     m_kesken = m_sisalto.repot.size();
     for (const Repo &r : m_sisalto.repot)
         m_haku->hae(r.nimi);
+    haePaivitykset();
     ilmoita(QStringLiteral("Checking %1 repositories…").arg(m_sisalto.repot.size()));
 }
 
@@ -610,6 +764,9 @@ void Paaikkuna::naytaOhje()
                        "<tr><td><b>F5</b></td><td>Refresh builds</td></tr>"
                        "<tr><td><b>Ctrl+B</b></td><td>Builds module on / off</td></tr>"
                        "<tr><td><b>Ctrl+T</b></td><td>Theme: Light / Dark / System</td></tr>"
+                       "<tr><td><b>U</b></td><td>Apps / Builds: update (runs the repo's install script); ↑ = newer build</td></tr>"
+                       "<tr><td><b>Ctrl+Shift+M</b></td><td>Notes module on / off; Ctrl+4 opens Notes</td></tr>"
+                       "<tr><td><b>Notes</b></td><td>Ins new · F2 rename · Del delete · Enter edit · Esc list · Ctrl+S sync</td></tr>"
                        "</table><p>Drop programs, shortcuts or folders on the window to add them.<br>"
                        "Settings: %1</p>")
             .arg(QDir::toNativeSeparators(m_polku).toHtmlEscaped()));
@@ -680,7 +837,7 @@ void Paaikkuna::dropEvent(QDropEvent *e)
 void Paaikkuna::showEvent(QShowEvent *e)
 {
     QMainWindow::showEvent(e);
-    if (!m_haettuKerran && m_sisalto.builditPaalla)
+    if (!m_haettuKerran)
         QTimer::singleShot(0, this, [this] { paivitaBuildit(); });
 }
 

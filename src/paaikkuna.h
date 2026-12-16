@@ -2,6 +2,7 @@
 
 #include "asetukset.h"
 #include "buildit.h"
+#include "paivitykset.h"
 
 #include <QHash>
 #include <QMainWindow>
@@ -9,7 +10,11 @@
 class QLabel;
 class QListWidget;
 class QListWidgetItem;
+class QTabWidget;
 class QTimer;
+class Muistio;
+class MuistioNakyma;
+class SkriptinAjo;
 class QTreeWidget;
 class QTreeWidgetItem;
 class QWidget;
@@ -38,6 +43,13 @@ public:
     void siirra(int suunta);                     // Ctrl+↑ / Ctrl+↓ kohdistetussa osiossa
     void poista(bool kysy = true);               // Del
     void asetaTeema(const QString &nimi);        // Ctrl+T vaihtaa seuraavaan
+    void asetaMuistioPaalle(bool paalla);        // Ctrl+Shift+M
+    void paivita();                              // U: valitun ohjelman / repon hae-skripti
+    Muistio *muistio() const { return m_muistio; }
+    MuistioNakyma *muistioNakyma() const { return m_muistioNakyma; }
+    BuildHaku *paivitysHaku() const { return m_paivitysHaku; }
+    SkriptinAjo *skriptinAjo() const { return m_skripti; }
+    paivitykset::Tila paivityksenTila(const QString &repo) const;
 
 protected:
     void dragEnterEvent(QDragEnterEvent *e) override;
@@ -77,6 +89,15 @@ private:
     BuildHaku *m_haku = nullptr;
     QTimer *m_ajastin = nullptr;
     QHash<QString, BuildTila> m_tilat;  // repo -> viimeisin tila
+    QHash<QString, QDateTime> m_uusinOnnistunut;  // repo -> uusimman onnistuneen mainin Build-ajon alku
+    QString asennettuExe(const QString &repo) const;
+    void haePaivitykset();
+    BuildHaku *m_paivitysHaku = nullptr;
+    SkriptinAjo *m_skripti = nullptr;
+    Muistio *m_muistio = nullptr;
+    MuistioNakyma *m_muistioNakyma = nullptr;
+    QTabWidget *m_valilehdet = nullptr;
+    QWidget *m_koti = nullptr;
     bool m_haettuKerran = false;
     int m_kesken = 0;  // käynnissä olevat haut (tilarivin yhteenveto, kun kaikki valmiina)
 };

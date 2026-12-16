@@ -3,10 +3,57 @@
 #include "buildit.h"
 #include "kaynnistys.h"
 #include "teemat.h"
+#include "muistio.h"
+#include "paivitykset.h"
+
+#include <QDir>
+#include <QSignalSpy>
 
 #include <QFile>
 #include <QTemporaryDir>
 #include <QtTest>
+
+#ifndef Q_OS_WIN
+namespace {
+    struct Vale
+    {
+        QTemporaryDir eta, paikka;
+        QString gh;
+        Vale()
+        {
+            gh = QFINDTESTDATA("vale_gh.py");
+            qputenv("VALE_GH_DIR", eta.path().toLocal8Bit());
+        }
+        void kirjoita(const QString &nimi, const QByteArray &teksti)
+        {
+            QFile f(eta.filePath(nimi));
+            f.open(QIODevice::WriteOnly);
+            f.write(teksti);
+        }
+        QByteArray lue(const QString &nimi)
+        {
+            QFile f(eta.filePath(nimi));
+            return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray();
+        }
+    };
+
+void alusta(Muistio &m, Vale &v)
+    {
+        m.setGh(v.gh);
+        m.setKansio(v.paikka.path());
+        m.setViive(60000);  // testit synkronoivat itse
+        m.lataaValimuisti();
+    }
+
+bool synkronoi(Muistio &m)
+    {
+        QSignalSpy spy(&m, &Muistio::synkronoitu);
+        m.synkronoi();
+        return spy.wait(10000) || spy.count() > 0;
+    }
+
+} // namespace
+#endif
 
 class Testit : public QObject
 {
@@ -142,6 +189,123 @@ private slots:
         QCOMPARE(buildit::jasenna("[]").tila, BuildTila::Tila::EiAjoja);
         QCOMPARE(buildit::jasenna("not json").tila, BuildTila::Tila::Virhe);
     }
+
+    void paivitystenLahteet()
+    {
+        using namespace paivitykset;
+        QCOMPARE(ohjelmanLahde(QStringLiteral("C:\\dev\\vihko\\Vihko.exe")).repo, QStringLiteral("s2000591/vihko"));
+        QCOMPARE(ohjelmanLahde(QStringLiteral("C:\\dev\\vihko\\Vihko.exe")).skripti, QStringLiteral("scripts/hae-vihko.ps1"));
+        QCOMPARE(ohjelmanLahde(QStringLiteral("C:\\dev\\lipasto\\Lipasto.exe")).repo, QStringLiteral("s2000591/photos"));
+        QCOMPARE(ohjelmanLahde(QStringLiteral("C:\\dev\\lipasto\\Lipasto.exe")).skripti, QStringLiteral("scripts/hae-lipasto.ps1"));
+        QVERIFY(!ohjelmanLahde(QStringLiteral("C:\\Program Files\\Renoise\\Renoise.exe")).kelpaa());
+        QVERIFY(!ohjelmanLahde(QStringLiteral("C:\\dev\\a\\b\\c.exe")).kelpaa());
+        QCOMPARE(reponLahde(QStringLiteral("s2000591/photos")).skripti, QStringLiteral("scripts/hae-lipasto.ps1"));
+        QCOMPARE(reponLahde(QStringLiteral("s2000591/kotiruutu")).skripti, QStringLiteral("scripts/hae-kotiruutu.ps1"));
+        const QDateTime exe = QDateTime::fromString(QStringLiteral("2026-12-16T10:05:00Z"), Qt::ISODate);
+        QCOMPARE(vertaa(exe, exe.addSecs(-300)), Tila::AjanTasalla);  // oma build alkoi ennen exeä
+        QCOMPARE(vertaa(exe, exe.addSecs(3600)), Tila::Uudempi);
+        QCOMPARE(vertaa(QDateTime(), exe), Tila::EiAsennettu);
+        QCOMPARE(vertaa(exe, QDateTime()), Tila::Tuntematon);
+    }
+
+    void muistionNimet()
+    {
+        QCOMPARE(Muistio::normalisoiNimi(QStringLiteral(" Save dialog ")), QStringLiteral("Save dialog.md"));
+        QCOMPARE(Muistio::normalisoiNimi(QStringLiteral("a/b:c")), QStringLiteral("a-b-c.md"));
+        QCOMPARE(Muistio::normalisoiNimi(QStringLiteral("muistiot.txt")), QStringLiteral("muistiot.txt"));
+        QCOMPARE(Muistio::normalisoiNimi(QStringLiteral(".piilo")), QStringLiteral("piilo.md"));
+        QVERIFY(!Muistio::kelpaaNimeksi(QStringLiteral("   ")));
+        const QDateTime t = QDateTime::fromString(QStringLiteral("2026-12-16T20:55:00"), Qt::ISODate);
+        QCOMPARE(Muistio::ristiriitaNimi(QStringLiteral("Lista.md"), t), QStringLiteral("Lista (conflict 2026-12-16 2055).md"));
+    }
+
+#ifndef Q_OS_WIN
+    void muistioTyhjaanRepoon()
+    {
+        Vale v;
+        QFile(v.eta.filePath(QStringLiteral(".empty"))).open(QIODevice::WriteOnly);
+        Muistio m;
+        alusta(m, v);
+        QVERIFY(m.uusi(QStringLiteral("Save dialog")));
+        m.asetaTeksti(QStringLiteral("Save dialog.md"), QStringLiteral("Alt+D: osoiterivi"));
+        QVERIFY(synkronoi(m));
+        QCOMPARE(v.lue(QStringLiteral("Save dialog.md")), QByteArray("Alt+D: osoiterivi"));
+        QVERIFY(!m.tiedosto(QStringLiteral("Save dialog.md"))->muokattu);
+    }
+
+    void muistioHakeeClaudenMuutokset()
+    {
+        Vale v;
+        v.kirjoita(QStringLiteral("Ideat.md"), "eka");
+        Muistio m;
+        alusta(m, v);
+        QVERIFY(synkronoi(m));
+        QCOMPARE(m.tiedosto(QStringLiteral("Ideat.md"))->teksti, QStringLiteral("eka"));
+        v.kirjoita(QStringLiteral("Ideat.md"), "eka\ntoka äö");  // Claude muokkaa repossa
+        v.kirjoita(QStringLiteral("Uusi.md"), "uusi");
+        QVERIFY(synkronoi(m));
+        QCOMPARE(m.tiedosto(QStringLiteral("Ideat.md"))->teksti, QStringLiteral("eka\ntoka äö"));
+        QCOMPARE(m.tiedosto(QStringLiteral("Uusi.md"))->teksti, QStringLiteral("uusi"));
+        // Välimuisti: toimii ilman verkkoa seuraavalla käynnistyksellä.
+        Muistio m2;
+        m2.setKansio(v.paikka.path());
+        m2.lataaValimuisti();
+        QCOMPARE(m2.tiedostot().size(), 2);
+        QCOMPARE(m2.tiedosto(QStringLiteral("Ideat.md"))->teksti, QStringLiteral("eka\ntoka äö"));
+    }
+
+    void muistioRistiriitaEiKadota()
+    {
+        Vale v;
+        v.kirjoita(QStringLiteral("Lista.md"), "alku");
+        Muistio m;
+        alusta(m, v);
+        QVERIFY(synkronoi(m));
+        m.asetaTeksti(QStringLiteral("Lista.md"), QStringLiteral("oma muutos"));
+        v.kirjoita(QStringLiteral("Lista.md"), "etä muutos");
+        QVERIFY(synkronoi(m));
+        QCOMPARE(m.tiedosto(QStringLiteral("Lista.md"))->teksti, QStringLiteral("etä muutos"));
+        QString kopio;
+        for (const auto &t : m.tiedostot())
+            if (t.nimi.contains(QStringLiteral("conflict")))
+                kopio = t.nimi;
+        QVERIFY(!kopio.isEmpty());
+        QCOMPARE(v.lue(kopio), QByteArray("oma muutos"));
+    }
+
+    void muistioPoistoJaNimenvaihto()
+    {
+        Vale v;
+        v.kirjoita(QStringLiteral("Vanha.md"), "teksti");
+        v.kirjoita(QStringLiteral("Pois.md"), "x");
+        Muistio m;
+        alusta(m, v);
+        QVERIFY(synkronoi(m));
+        m.poista(QStringLiteral("Pois.md"));
+        QVERIFY(m.nimeaUudelleen(QStringLiteral("Vanha.md"), QStringLiteral("Uusi nimi")));
+        QVERIFY(synkronoi(m));
+        QVERIFY(!QFile::exists(v.eta.filePath(QStringLiteral("Pois.md"))));
+        QVERIFY(!QFile::exists(v.eta.filePath(QStringLiteral("Vanha.md"))));
+        QCOMPARE(v.lue(QStringLiteral("Uusi nimi.md")), QByteArray("teksti"));
+        // Seuraava kierros ei tuo poistettuja takaisin.
+        QVERIFY(synkronoi(m));
+        QCOMPARE(m.tiedostot().size(), 1);
+    }
+
+    void muistioPuuttuvaRepo()
+    {
+        Vale v;
+        Muistio m;
+        alusta(m, v);
+        m.setGh(QStringLiteral("/ei/ole/gh"));
+        QSignalSpy tila(&m, &Muistio::tila);
+        QVERIFY(synkronoi(m));
+        bool virhe = false;
+        for (const auto &a : tila)
+            virhe |= a.at(1).toBool();
+        QVERIFY(virhe);
+    }
+#endif
 
     void ika()
     {

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(Kotiruutu VERSION 0.2.0 LANGUAGES CXX)
+project(Kotiruutu VERSION 0.3.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -13,6 +13,8 @@ add_library(kotiruutu_ydin STATIC
     src/buildit.cpp src/buildit.h
     src/kaynnistys.cpp src/kaynnistys.h
     src/teemat.cpp src/teemat.h
+    src/paivitykset.cpp src/paivitykset.h
+    src/muistio.cpp src/muistio.h
 )
 target_include_directories(kotiruutu_ydin PUBLIC src)
 target_link_libraries(kotiruutu_ydin PUBLIC Qt6::Core Qt6::Gui)
@@ -22,6 +24,7 @@ endif()
 
 add_library(kotiruutu_ikkuna STATIC
     src/muokkaus.cpp src/muokkaus.h
+    src/muistionakyma.cpp src/muistionakyma.h
     src/paaikkuna.cpp src/paaikkuna.h src/versio.h
 )
 target_link_libraries(kotiruutu_ikkuna PUBLIC kotiruutu_ydin Qt6::Widgets)

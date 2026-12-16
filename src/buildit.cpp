@@ -132,6 +132,8 @@ void BuildHaku::hae(const QString &repo)
         emit valmis(repo, t);
         p->deleteLater();
     });
-    p->start(m_gh, {QStringLiteral("run"), QStringLiteral("list"), QStringLiteral("-R"), repo, QStringLiteral("-L"),
-                    QStringLiteral("1"), QStringLiteral("--json"), QString::fromLatin1(buildit::ghKentat())});
+    p->start(m_gh, QStringList{QStringLiteral("run"), QStringLiteral("list"), QStringLiteral("-R"), repo,
+                               QStringLiteral("-L"), QStringLiteral("1"), QStringLiteral("--json"),
+                               QString::fromLatin1(buildit::ghKentat())}
+                       + m_suodatin);
 }

@@ -70,7 +70,29 @@ Ikkunan koko ja paikka Windowsin rekisterissä (QSettings).
 
 Tallennus aina heti muutoksen jälkeen, QSaveFilellä (ei puolikkaita tiedostoja).
 
-## 5. Microsoft Storen sovellukset
+## 5. Päivitä (v0.3.0)
+
+Ohjelman repo päätellään kansiosta `C:\dev\<nimi>\` (hae-*.ps1-skriptien oletuskansiot):
+repo `s2000591/<nimi>`, skripti `scripts/hae-<nimi>.ps1`; poikkeus Lipasto → `s2000591/photos`.
+Vertailu: exe syntyy oman buildinsa aikana, joten jos uusimman onnistuneen buildin alku on exen
+aikaleimaa myöhempi, tarjolla on uudempi. Skripti haetaan aina tuoreena GitHubista
+(%APPDATA%\…\Kotiruutu\scripts) ja ajetaan näkyvässä PowerShell-ikkunassa, koska skriptit
+kertovat etenemisensä ja kysyvät käynnistyksestä.
+
+## 6. Muistio (Notes-moduuli, v0.3.0)
+
+- Muistiinpanot ovat `.md`- (ja `.txt`-) tiedostoja repon **`s2000591/muistio`** (yksityinen)
+  juuressa. Repo asetuksissa: `"notesRepo"`.
+- **Claude** kirjoittaa ja lukee samaa repoa, kun kehittäjä pyytää ("lisää Kotiruudun
+  muistioon …"): yksi aihe per tiedosto, selkeä tiedostonimi (näkyy listassa ilman päätettä),
+  markdown. Kotiruutu hakee muutokset käynnistyksessä, F5:llä ja ennen jokaista lähetystä.
+- Välimuisti `%APPDATA%\Attic Workshop\Kotiruutu\muistio\<repo>`; tilatiedosto kertoo, mihin
+  etäversioon (sha) kukin pohjautuu ja mikä odottaa lähetystä.
+- **Ei kadoteta mitään:** jos sama muistiinpano muuttui molemmissa päissä, etäversio jää
+  alkuperäiseen nimeen ja oma tallennetaan uudeksi "<nimi> (conflict pvm klo).md". Poisto
+  poistaa GitHubista, mutta versio jää repon historiaan.
+
+## 7. Microsoft Storen sovellukset
 
 Store-sovelluksilla (esim. Lipaston Store-versio) ei ole tavallista .exe-polkua. Ensimmäisessä
 versiossa tapa on: Resurssienhallinnan osoiteriville `shell:AppsFolder`, sovellukselle

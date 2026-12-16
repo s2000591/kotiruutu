@@ -1,5 +1,22 @@
 # Versiohistoria
 
+## v0.3.0 (16.12.2026): Päivitä ja Muistio
+
+- **Päivitä (U):** Apps- ja Builds-osiossa. Asennetun ohjelman (C:\dev\<nimi>\…exe, myös
+  Kotiruutu itse) exen aikaa verrataan repon uusimman onnistuneen buildin alkuun (Build, main,
+  success, kuten hae-*.ps1:ssä). Uudempi build: ohjelman nimen perään ↑, Builds-listan
+  Installed-sarakkeeseen "↑ update (U)", muuten "up to date". U hakee repon oman
+  `scripts/hae-<nimi>.ps1`:n GitHubista (Lipasto: photos-repon hae-lipasto.ps1) ja ajaa sen
+  näkyvässä PowerShell-ikkunassa. Tarkistus käynnistyksessä, F5:llä ja 10 min välein.
+- **Notes-moduuli (Ctrl+Shift+M, oletuksena pois):** oma välilehti (Ctrl+4). Muistiinpanot
+  ovat .md-tiedostoja repon `s2000591/muistio` juuressa; Claude voi lukea ja kirjoittaa samaa
+  repoa. Tallennus kirjoittaessa paikalliseen välimuistiin heti ja GitHubiin 5 s päästä (Ctrl+S
+  heti, F5 myös). Ristiriidassa oma versio talteen "(conflict …)"-muistiinpanoksi, mitään ei
+  kadoteta. Toimii ilman verkkoa välimuistista. Ins uusi, F2 nimeä, Del poista, Enter
+  kirjoittamaan, Esc listaan.
+- Testit: ydin 18 ja ikkuna 8 Linuxilla (muistion synkronointi, ristiriita, poisto ja
+  välimuisti vale-gh:lla); Windowsissa ydin 13 ja ikkuna 6.
+
 ## v0.2.0 (16.12.2026): teema
 
 - **Teema Light / Dark / System** (Ctrl+T vaihtaa, tallentuu asetuksiin `"theme"`). Oletus

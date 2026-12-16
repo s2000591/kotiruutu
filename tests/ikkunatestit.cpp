@@ -2,6 +2,9 @@
 #include "paaikkuna.h"
 
 #include <QApplication>
+#include <QTabWidget>
+#include "muistio.h"
+#include "muistionakyma.h"
 
 #include <QFile>
 #include <QListWidget>
@@ -38,6 +41,7 @@ private slots:
         {
             Paaikkuna w(polku);
             w.haku()->setGh(QStringLiteral("ei-gh-testeissa"));  // ei oikeita verkkohakuja
+            w.paivitysHaku()->setGh(QStringLiteral("ei-gh-testeissa"));
             w.show();
             QVERIFY(QTest::qWaitForWindowExposed(&w));
             const int alku = w.sisalto().ohjelmat.size();
@@ -88,6 +92,27 @@ private slots:
         QVERIFY(!w2.sisalto().builditPaalla);
         w.asetaBuilditPaalle(true);
         QVERIFY(w.buildiLista()->isVisible());
+    }
+
+    void muistioModuuliValilehdeksi()
+    {
+        QTemporaryDir d;
+        const QString polku = d.filePath(QStringLiteral("k.json"));
+        {
+            Paaikkuna w(polku);
+            w.muistio()->setGh(QStringLiteral("ei-gh-testeissa"));
+            w.muistio()->setKansio(d.filePath(QStringLiteral("muistio")));
+            QVERIFY(!w.sisalto().muistioPaalla);  // oletuksena pois
+            QVERIFY(w.findChild<QTabWidget *>()->count() == 1);
+            w.asetaMuistioPaalle(true);
+            QCOMPARE(w.findChild<QTabWidget *>()->count(), 2);
+            QVERIFY(w.muistio()->uusi(QStringLiteral("Testi")));
+            QCOMPARE(w.muistioNakyma()->lista()->count(), 1);
+        }
+        Paaikkuna w2(polku);
+        QVERIFY(w2.sisalto().muistioPaalla);
+        w2.asetaMuistioPaalle(false);
+        QCOMPARE(w2.findChild<QTabWidget *>()->count(), 1);
     }
 
     void teemaVaihtuuJaSailyy()
