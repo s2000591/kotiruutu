@@ -27,3 +27,9 @@
    (hae-lipasto.ps1 -Editori).
 9. **Microsoft Storen sovellukset suoraan listaan** (shell:AppsFolder-luettelo valittavaksi).
 10. Pieni pikanäppäinpaneeli näkyviin pysyvästi (sama ajatus kuin Ullakossa).
+11. **Tiedostohaku Everythingillä** (kehittäjä 17.12.2026: "hyvä idea kotiruutuun"; moduuli,
+    oletuksena pois): välitön nimihaku koko koneelta voidtoolsin Everythingin kautta
+    (komentorivityökalu es.exe tai Everything SDK), ilman omaa indeksointia. Sopii kohdan 4
+    pikahakuun omaksi osiokseen ("Files"): Enter avaa tiedoston, toinen näppäin avaa sen kansion.
+    Vaatii, että Everything on asennettu ja käynnissä; muuten moduuli kertoo sen eikä tee mitään.
+    Sama haku voisi myöhemmin auttaa Ullakkoa löytämään saman tiedoston kopiot muualta.
