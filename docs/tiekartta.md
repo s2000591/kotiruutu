@@ -16,7 +16,7 @@
 2. **Muistio, jatko:** (a) linkit omiin muistiinpanotiedostoihin koneella (avautuvat Vihkossa),
    (b) keltaiset laput suoraan kotiruudulle (Home-näkymään, samoista muistio-tiedostoista?),
    (c) markdownin näyttö (otsikot, listat) tai avaus Vihkossa, (d) haku muistiinpanoista.
-3. **Lataukset-laskuri:** Windows-osiossa Lataukset-kansion tiedostomäärä; näppäin avaa Ullakon
+3. ~~Lataukset-laskuri~~ tehty v0.7.0 (Downloads-moduuli, haarassa `kehitys/lataukset-0.7`). Alkuperäinen idea: **Lataukset-laskuri:** Windows-osiossa Lataukset-kansion tiedostomäärä; näppäin avaa Ullakon
    suoraan Latauksiin.
 4. **Pikahaku:** kirjoittaminen suodattaa ohjelmat, linkit, repot (ja muistiinpanot), Enter avaa.
 5. **Viimeisimmät projektit:** Renoisen viimeksi avatut kappaleet, Vihkon viimeiset tiedostot.

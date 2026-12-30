@@ -27,6 +27,8 @@ otetaan käyttöön. Samat näppäimet kuin Lipastossa ja Ullakossa, kun toimint
 | U | Apps / Builds: päivitä (ajaa repon hae-*.ps1:n) (v0.3.0) |
 | Ctrl+4 | Notes-välilehti (kun moduuli päällä) (v0.3.0) |
 | Ctrl+Shift+M | Notes-moduuli päälle / pois (v0.3.0) |
+| Ctrl+Shift+D | Downloads-moduuli päälle / pois (v0.7.0) |
+| D | Downloads-moduuli (vain päällä ollessaan): avaa Ullakko Lataukset-kansioon (v0.7.0). Ei toimi Notes-välilehdellä |
 | F1 | Pikanäppäimet |
 
 ## Notes-välilehti (v0.3.0)

@@ -155,6 +155,8 @@ Sisalto lue(const QString &polku, bool *ok, QString *virhe)
     const QJsonObject moduulit = j.value(QStringLiteral("modules")).toObject();
     s.muistioPaalla = moduulit.value(QStringLiteral("notes")).toBool(false);
     s.loydaRepot = moduulit.value(QStringLiteral("recentRepos")).toBool(true);
+    s.latauksetPaalla = moduulit.value(QStringLiteral("downloads")).toBool(false);
+    s.latauskansio = j.value(QStringLiteral("downloadsFolder")).toString();
     for (const QJsonValue &v : j.value(QStringLiteral("hiddenRepos")).toArray())
         if (!v.toString().isEmpty())
             s.piilotetut.append(v.toString());
@@ -180,10 +182,12 @@ bool kirjoita(const QString &polku, const Sisalto &s, QString *virhe)
         {QStringLiteral("repos"), repot},
         {QStringLiteral("theme"), teemat::normalisoi(s.teema)},
         {QStringLiteral("notesRepo"), s.muistioRepo},
+        {QStringLiteral("downloadsFolder"), s.latauskansio},
         {QStringLiteral("hiddenRepos"), QJsonArray::fromStringList(s.piilotetut)},
         {QStringLiteral("modules"), QJsonObject{{QStringLiteral("builds"), s.builditPaalla},
                                                 {QStringLiteral("recentRepos"), s.loydaRepot},
-                                                {QStringLiteral("notes"), s.muistioPaalla}}},
+                                                {QStringLiteral("notes"), s.muistioPaalla},
+                                                {QStringLiteral("downloads"), s.latauksetPaalla}}},
     };
     QDir().mkpath(QFileInfo(polku).absolutePath());
     // QSaveFile: kirjoitus väliaikaistiedostoon ja vaihto vasta lopuksi, joten kaatuminen

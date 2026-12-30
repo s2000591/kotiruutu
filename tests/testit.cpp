@@ -7,6 +7,7 @@
 #include <QSet>
 #include "muistio.h"
 #include "paivitykset.h"
+#include "lataukset.h"
 
 #include <QDir>
 #include <QSignalSpy>
@@ -387,6 +388,45 @@ private slots:
         QCOMPARE(buildit::ika(nyt.addSecs(-3 * 3600), nyt), QStringLiteral("3 h ago"));
         QCOMPARE(buildit::ika(nyt.addDays(-2), nyt), QStringLiteral("2 d ago"));
         QCOMPARE(buildit::ika(QDateTime(), nyt), QString());
+    }
+
+    void latauksetLaskuri()
+    {
+        QTemporaryDir d;
+        const QDateTime nyt = QDateTime::currentDateTime();
+        auto tee = [&](const QString &nimi, int paiviaSitten) {
+            QFile f(d.filePath(nimi));
+            QVERIFY(f.open(QIODevice::WriteOnly));
+            f.write("x");
+            f.close();
+            QVERIFY(f.open(QIODevice::ReadWrite));
+            QVERIFY(f.setFileTime(nyt.addDays(-paiviaSitten), QFileDevice::FileModificationTime));
+        };
+        QCOMPARE(lataukset::teksti(lataukset::laske(d.path(), nyt)), QStringLiteral("Downloads: empty"));
+        tee(QStringLiteral("vanha.zip"), 30);
+        QCOMPARE(lataukset::teksti(lataukset::laske(d.path(), nyt)), QStringLiteral("Downloads: 1 item"));
+        tee(QStringLiteral("uusi.exe"), 0);
+        tee(QStringLiteral("kesken.crdownload"), 0);
+        tee(QStringLiteral("desktop.ini"), 0);
+        QVERIFY(QDir(d.path()).mkdir(QStringLiteral("kansio")));
+        const lataukset::Tila t = lataukset::laske(d.path(), nyt);
+        QVERIFY(t.loytyy);
+        QCOMPARE(t.kohteita, 4);   // desktop.ini ei kuulu
+        QCOMPARE(t.kesken, 1);
+        QCOMPARE(t.tanaan, 3);     // uusi.exe, kesken ja juuri luotu kansio
+        QCOMPARE(lataukset::teksti(t), QStringLiteral("Downloads: 4 items · 3 new today · 1 unfinished"));
+        QCOMPARE(lataukset::teksti(lataukset::laske(d.filePath(QStringLiteral("eiole")), nyt)),
+                 QStringLiteral("Downloads: folder not found"));
+        // Asetukset: moduuli oletuksena pois, kansio ja tila säilyvät.
+        Sisalto s;
+        QVERIFY(!s.latauksetPaalla);
+        s.latauksetPaalla = true;
+        s.latauskansio = QStringLiteral("D:/Lataukset");
+        const QString polku = d.filePath(QStringLiteral("k.json"));
+        QVERIFY(asetukset::kirjoita(polku, s));
+        const Sisalto l = asetukset::lue(polku);
+        QVERIFY(l.latauksetPaalla);
+        QCOMPARE(l.latauskansio, QStringLiteral("D:/Lataukset"));
     }
 };
 

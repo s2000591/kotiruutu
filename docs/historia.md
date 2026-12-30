@@ -1,5 +1,22 @@
 # Versiohistoria
 
+## v0.7.0 (30.12.2026): Downloads-moduuli (oletuksena pois)
+
+Kehittäjä 30.12.2026: "katso mihin kotiruutu ja ullakko jäi ja jatka niitä". Tiekartan kohta 3.
+Haarassa `kehitys/lataukset-0.7`, joka on tehty v0.6.0:n haaran `kehitys/buildit-0.6` päälle.
+
+- **Ctrl+Shift+D** kytkee moduulin. Päällä Windows-osion otsikossa näkyy Lataukset-kansion tila:
+  "Windows · Downloads: 14 items · 3 new today · 1 unfinished". Päivittyy itsestään, kun kansio muuttuu.
+- **D** avaa Ullakon suoraan Lataukset-kansioon (Apps-listan Ullakko; kansio annetaan argumenttina).
+  Jos Ullakkoa ei ole Apps-listassa, tilarivi kertoo sen.
+- Pois päältä ei ole laskuria, kansion vahtia eikä D-näppäintä.
+- Kansio: käyttäjän Lataukset, tai asetustiedoston `downloadsFolder`.
+- Moduuli vain lukee kansion listauksen; se ei avaa, siirrä eikä poista mitään.
+- Ydin `src/lataukset.*`. Testit: latauksetLaskuri, latauksetModuuli.
+- **Ei testattu:** Windowsissa ajaminen, oikea Ullakon käynnistys.
+- Huomio: testi `muistioPoistoJaNimenvaihto` (Notes, v0.3.0) epäonnistui kerran neljästä ajosta
+  Linuxissa. Ei liity tähän versioon; syytä ei ole selvitetty.
+
 ## v0.6.0 (30.12.2026): buildit itsestään ajan tasalla
 
 - **Viime aikoina muuttuneet repot (N):** Builds-lista näyttää oman listan jälkeen kursiivilla

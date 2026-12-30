@@ -1,4 +1,10 @@
 #include "paaikkuna.h"
+#include "lataukset.h"
+#include <QFileSystemWatcher>
+#include <QProcess>
+#include <QShortcut>
+#include <QFileInfo>
+#include <QDir>
 
 #include "kaynnistys.h"
 #include "muistio.h"
@@ -153,7 +159,7 @@ Paaikkuna::Paaikkuna(const QString &polku, QWidget *parent)
     connect(m_buildit, &QTreeWidget::itemActivated, this, [this] { avaaValittu(); });
 
     auto *alarivi = new QSplitter(Qt::Horizontal);
-    alarivi->addWidget(rakennaOsio(QStringLiteral("&2  Windows"), m_linkit));
+    alarivi->addWidget(rakennaOsio(QStringLiteral("&2  Windows"), m_linkit, &m_linkitOtsikko));
     m_builditOsio = rakennaOsio(QStringLiteral("&3  Builds"), m_buildit, &m_builditOtsikko);
     alarivi->addWidget(m_builditOsio);
     alarivi->setStretchFactor(0, 1);
@@ -231,6 +237,7 @@ Paaikkuna::Paaikkuna(const QString &polku, QWidget *parent)
     taytaLinkit();
     taytaBuildit();
     asetaBuilditPaalle(m_sisalto.builditPaalla);
+    asetaLatauksetPaalle(m_sisalto.latauksetPaalla);
     if (m_sisalto.muistioPaalla) {
         m_sisalto.muistioPaalla = false;
         asetaMuistioPaalle(true);
@@ -322,6 +329,7 @@ void Paaikkuna::rakennaToiminnot()
             m_muistio->synkronoi();
     });
     koko(QKeySequence(Qt::CTRL | Qt::Key_B), [this] { asetaBuilditPaalle(!m_sisalto.builditPaalla); });
+    koko(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_D), [this] { asetaLatauksetPaalle(!m_sisalto.latauksetPaalla); });
     koko(QKeySequence(Qt::Key_F1), [this] { naytaOhje(); });
     koko(QKeySequence(Qt::CTRL | Qt::Key_T), [this] { asetaTeema(teemat::seuraava(m_sisalto.teema)); });
     koko(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_T), [this] { valitseTeema(); });
@@ -697,6 +705,80 @@ void Paaikkuna::asetaBuilditPaalle(bool paalla)
     }
 }
 
+// --- Downloads-moduuli (v0.7.0) --------------------------------------------------------------------
+
+QString Paaikkuna::latauskansio() const
+{
+    return m_sisalto.latauskansio.isEmpty() ? lataukset::oletuskansio() : m_sisalto.latauskansio;
+}
+
+QString Paaikkuna::linkkienOtsikko() const
+{
+    return m_linkitOtsikko->text();
+}
+
+QString Paaikkuna::ullakonPolku() const
+{
+    for (const Kohde &k : m_sisalto.ohjelmat)
+        if (k.nimi.compare(QLatin1String("Ullakko"), Qt::CaseInsensitive) == 0
+            || QFileInfo(k.kohde).completeBaseName().compare(QLatin1String("Ullakko"), Qt::CaseInsensitive) == 0)
+            return k.kohde;
+    return {};
+}
+
+void Paaikkuna::asetaLatauksetPaalle(bool paalla)
+{
+    const bool muuttui = m_sisalto.latauksetPaalla != paalla;
+    m_sisalto.latauksetPaalla = paalla;
+    // Pois päältä mitään ei ole: ei vahtia, ei näppäintä, otsikko kuten ennen.
+    delete m_latausVahti;
+    m_latausVahti = nullptr;
+    delete m_ullakkoNappain;
+    m_ullakkoNappain = nullptr;
+    if (paalla) {
+        m_latausVahti = new QFileSystemWatcher(this);
+        if (QFileInfo(latauskansio()).isDir())
+            m_latausVahti->addPath(latauskansio());
+        connect(m_latausVahti, &QFileSystemWatcher::directoryChanged, this, [this] { paivitaLataukset(); });
+        m_ullakkoNappain = new QShortcut(QKeySequence(Qt::Key_D), m_koti);
+        m_ullakkoNappain->setContext(Qt::WidgetWithChildrenShortcut);   // ei Notes-välilehdellä kirjoittaessa
+        connect(m_ullakkoNappain, &QShortcut::activated, this, [this] { avaaUllakko(); });
+    }
+    paivitaLataukset();
+    if (muuttui) {
+        tallenna();
+        ilmoita(paalla ? QStringLiteral("Downloads module on: D opens Ullakko in Downloads (Ctrl+Shift+D turns off)")
+                       : QStringLiteral("Downloads module off (Ctrl+Shift+D)"));
+    }
+}
+
+void Paaikkuna::paivitaLataukset()
+{
+    QString otsikko = QStringLiteral("&2  Windows");
+    if (m_sisalto.latauksetPaalla)
+        otsikko += QStringLiteral(" · ") + lataukset::teksti(lataukset::laske(latauskansio(), QDateTime::currentDateTime()));
+    m_linkitOtsikko->setText(otsikko);
+}
+
+void Paaikkuna::avaaUllakko()
+{
+    const QString exe = ullakonPolku();
+    if (exe.isEmpty()) {
+        ilmoita(QStringLiteral("Ullakko is not in Apps. Add it (Ins) and D opens it in Downloads."), true);
+        return;
+    }
+    if (!m_kaynnistysEsto && !QFileInfo::exists(exe)) {
+        ilmoita(QStringLiteral("Ullakko was not found at %1").arg(QDir::toNativeSeparators(exe)), true);
+        return;
+    }
+    m_kaynnistetty = QStringList{exe, latauskansio()};
+    if (!m_kaynnistysEsto && !QProcess::startDetached(exe, {QDir::toNativeSeparators(latauskansio())})) {
+        ilmoita(QStringLiteral("Could not start Ullakko."), true);
+        return;
+    }
+    ilmoita(QStringLiteral("Ullakko opened in %1").arg(QDir::toNativeSeparators(latauskansio())));
+}
+
 Paaikkuna::Osio Paaikkuna::kohdistettuOsio() const
 {
     QWidget *f = QApplication::focusWidget();
@@ -935,6 +1017,7 @@ void Paaikkuna::naytaOhje()
                        "<tr><td><b>Ctrl+Shift+T</b></td><td>All themes (arrows preview, Enter keeps, Esc cancels)</td></tr>"
                        "<tr><td><b>U</b></td><td>Apps / Builds: update (runs the repo's install script); ↑ = newer build</td></tr>"
                        "<tr><td><b>Ctrl+Shift+M</b></td><td>Notes module on / off; Ctrl+4 opens Notes</td></tr>"
+                       "<tr><td><b>Ctrl+Shift+D</b></td><td>Downloads module on / off: item count in the Windows heading, D opens Ullakko there</td></tr>"
                        "<tr><td><b>Notes</b></td><td>Ins new · F2 rename · Del delete · Enter edit · Esc list · Ctrl+S sync</td></tr>"
                        "</table><p>Drop programs, shortcuts or folders on the window to add them.<br>"
                        "Settings: %1</p>")

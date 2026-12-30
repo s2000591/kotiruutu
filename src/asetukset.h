@@ -39,6 +39,8 @@ struct Sisalto
     QString teema = QStringLiteral("light");  // light / dark / system (teemat.h)
     bool muistioPaalla = false;  // Notes-moduuli (oletuksena pois)
     QString muistioRepo = QStringLiteral("s2000591/muistio");
+    bool latauksetPaalla = false;  // Downloads-moduuli (v0.7.0, oletuksena pois)
+    QString latauskansio;          // tyhjä = käyttäjän Lataukset
 };
 
 namespace asetukset {

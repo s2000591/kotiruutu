@@ -18,6 +18,8 @@ class MuistioNakyma;
 class SkriptinAjo;
 class QTreeWidget;
 class QTreeWidgetItem;
+class QFileSystemWatcher;
+class QShortcut;
 class QWidget;
 
 // Kotiruudun ainoa näkymä: ohjelmat ylhäällä, Windowsin pikalinkit ja buildit alla
@@ -52,6 +54,14 @@ public:
     void asetaTeema(const QString &nimi);        // Ctrl+T vaihtaa seuraavaan; tallentaa
     void valitseTeema();                         // Ctrl+Shift+T: teemavalitsin (esikatselu nuolilla)
     void asetaMuistioPaalle(bool paalla);        // Ctrl+Shift+M
+    void asetaLatauksetPaalle(bool paalla);      // Ctrl+Shift+D (Downloads-moduuli, v0.7.0)
+    void paivitaLataukset();                     // laskuri Windows-osion otsikkoon
+    void avaaUllakko();                          // D: Ullakko Lataukset-kansioon
+    QString linkkienOtsikko() const;             // "2  Windows · Downloads: 14 items"
+    QString latauskansio() const;
+    QString ullakonPolku() const;                // Apps-listan Ullakko; tyhjä, jos ei ole
+    QStringList viimeisinKaynnistys() const { return m_kaynnistetty; }  // testit: ohjelma ja argumentit
+    void asetaKaynnistysEsto(bool e) { m_kaynnistysEsto = e; }          // testit: ei käynnistetä oikeasti
     void paivita();                              // U: valitun ohjelman / repon hae-skripti
     Muistio *muistio() const { return m_muistio; }
     MuistioNakyma *muistioNakyma() const { return m_muistioNakyma; }
@@ -128,4 +138,9 @@ private:
     QTimer *m_seuranta = nullptr;
     QStringList m_valmistuneet;  // seuratut buildit, jotka valmistuivat tällä kierroksella
     QLabel *m_builditOtsikko = nullptr;
+    QLabel *m_linkitOtsikko = nullptr;
+    QFileSystemWatcher *m_latausVahti = nullptr;
+    QShortcut *m_ullakkoNappain = nullptr;  // on olemassa vain, kun Downloads-moduuli on päällä
+    QStringList m_kaynnistetty;
+    bool m_kaynnistysEsto = false;
 };

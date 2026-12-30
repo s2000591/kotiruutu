@@ -96,6 +96,55 @@ private slots:
         QVERIFY(w.buildiLista()->isVisible());
     }
 
+    void latauksetModuuli()
+    {
+        // Oletuksena pois: otsikko kuten ennen, eikä D tee mitään. Päällä: laskuri ja D avaa Ullakon.
+        QTemporaryDir d, lataukset;
+        const QString polku = d.filePath(QStringLiteral("k.json"));
+        Sisalto s = asetukset::oletukset();
+        s.ohjelmat = {Kohde{QStringLiteral("Ullakko"), QStringLiteral("C:/dev/ullakko/Ullakko.exe"), {}}};
+        s.latauskansio = lataukset.path();
+        QVERIFY(asetukset::kirjoita(polku, s));
+        Paaikkuna w(polku);
+        w.setGh(QStringLiteral("ei-gh-testeissa"));
+        w.asetaKaynnistysEsto(true);
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        QCOMPARE(w.linkkienOtsikko(), QStringLiteral("&2  Windows"));
+        w.linkkiLista()->setFocus();
+        QTest::keyClick(w.linkkiLista(), Qt::Key_D);
+        QVERIFY(w.viimeisinKaynnistys().isEmpty());
+        w.asetaLatauksetPaalle(true);
+        QCOMPARE(w.linkkienOtsikko(), QStringLiteral("&2  Windows · Downloads: empty"));
+        // Uusi tiedosto kansioon: laskuri päivittyy itsestään (kansion vahti).
+        QFile f(lataukset.filePath(QStringLiteral("setup.exe")));
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.write("x");
+        f.close();
+        QTRY_COMPARE_WITH_TIMEOUT(w.linkkienOtsikko(), QStringLiteral("&2  Windows · Downloads: 1 item · 1 new today"), 5000);
+        w.avaaUllakko();
+        QCOMPARE(w.viimeisinKaynnistys(), (QStringList{QStringLiteral("C:/dev/ullakko/Ullakko.exe"), lataukset.path()}));
+        QVERIFY(QFileInfo::exists(f.fileName()));   // kansioon ei kosketa
+        // Säilyy; pois päältä kaikki katoaa.
+        Paaikkuna w2(polku);
+        QVERIFY(w2.sisalto().latauksetPaalla);
+        w.asetaLatauksetPaalle(false);
+        QCOMPARE(w.linkkienOtsikko(), QStringLiteral("&2  Windows"));
+        // Ilman Ullakkoa Apps-listassa: kerrotaan, ei käynnistetä.
+        QTemporaryDir d2;
+        Sisalto tyhja = asetukset::oletukset();
+        tyhja.ohjelmat.clear();
+        tyhja.latauksetPaalla = true;
+        tyhja.latauskansio = lataukset.path();
+        QVERIFY(asetukset::kirjoita(d2.filePath(QStringLiteral("k.json")), tyhja));
+        Paaikkuna w3(d2.filePath(QStringLiteral("k.json")));
+        w3.setGh(QStringLiteral("ei-gh-testeissa"));
+        w3.asetaKaynnistysEsto(true);
+        w3.avaaUllakko();
+        QVERIFY(w3.viimeisinKaynnistys().isEmpty());
+        QVERIFY(w3.statusBar()->currentMessage().contains(QStringLiteral("not in Apps")));
+    }
+
     void viimeisetRepotListaan()
     {
         QTemporaryDir d;
