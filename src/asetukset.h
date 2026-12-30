@@ -40,6 +40,7 @@ struct Sisalto
     bool muistioPaalla = false;  // Notes-moduuli (oletuksena pois)
     QString muistioRepo = QStringLiteral("s2000591/muistio");
     bool latauksetPaalla = false;  // Downloads-moduuli (v0.7.0, oletuksena pois)
+    bool pikahakuPaalla = false;   // Quick search -moduuli (v0.8.0, oletuksena pois)
     QString latauskansio;          // tyhjä = käyttäjän Lataukset
 };
 

@@ -1,5 +1,10 @@
 #include "paaikkuna.h"
 #include "lataukset.h"
+#include "pikahaku.h"
+#include <QLineEdit>
+#include <QKeyEvent>
+#include <QVBoxLayout>
+#include <QStatusBar>
 #include <QFileSystemWatcher>
 #include <QProcess>
 #include <QShortcut>
@@ -170,7 +175,21 @@ Paaikkuna::Paaikkuna(const QString &polku, QWidget *parent)
     pystyssa->addWidget(alarivi);
     pystyssa->setStretchFactor(0, 1);
     pystyssa->setStretchFactor(1, 2);
-    m_koti = pystyssa;
+    // Pikahaun kenttä (Quick search -moduuli): piilossa, kunnes Ctrl+F avaa sen.
+    m_haku2 = new QLineEdit;
+    m_haku2->setPlaceholderText(QStringLiteral("Search apps, links and repositories · Enter opens the first · ↓ to results · Esc clears"));
+    m_haku2->setClearButtonEnabled(true);
+    m_haku2->hide();
+    m_haku2->installEventFilter(this);
+    connect(m_haku2, &QLineEdit::textChanged, this, [this] { sovellaHaku(); });
+    connect(m_haku2, &QLineEdit::returnPressed, this, [this] { avaaHaunTulos(); });
+    auto *koti = new QWidget;
+    auto *kotiAsettelu = new QVBoxLayout(koti);
+    kotiAsettelu->setContentsMargins(0, 0, 0, 0);
+    kotiAsettelu->setSpacing(0);
+    kotiAsettelu->addWidget(m_haku2);
+    kotiAsettelu->addWidget(pystyssa, 1);
+    m_koti = koti;
 
     // Notes-moduuli: muistio GitHub-repossa (docs/suunnitelma.md, osa 6).
     m_muistio = new Muistio(this);
@@ -238,6 +257,7 @@ Paaikkuna::Paaikkuna(const QString &polku, QWidget *parent)
     taytaBuildit();
     asetaBuilditPaalle(m_sisalto.builditPaalla);
     asetaLatauksetPaalle(m_sisalto.latauksetPaalla);
+    asetaPikahakuPaalle(m_sisalto.pikahakuPaalla);
     if (m_sisalto.muistioPaalla) {
         m_sisalto.muistioPaalla = false;
         asetaMuistioPaalle(true);
@@ -330,6 +350,7 @@ void Paaikkuna::rakennaToiminnot()
     });
     koko(QKeySequence(Qt::CTRL | Qt::Key_B), [this] { asetaBuilditPaalle(!m_sisalto.builditPaalla); });
     koko(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_D), [this] { asetaLatauksetPaalle(!m_sisalto.latauksetPaalla); });
+    koko(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_F), [this] { asetaPikahakuPaalle(!m_sisalto.pikahakuPaalla); });
     koko(QKeySequence(Qt::Key_F1), [this] { naytaOhje(); });
     koko(QKeySequence(Qt::CTRL | Qt::Key_T), [this] { asetaTeema(teemat::seuraava(m_sisalto.teema)); });
     koko(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_T), [this] { valitseTeema(); });
@@ -371,6 +392,7 @@ void Paaikkuna::taytaOhjelmat()
     }
     if (m_ohjelmat->count())
         m_ohjelmat->setCurrentRow(qBound(0, valittu, m_ohjelmat->count() - 1));
+    sovellaHaku();
 }
 
 void Paaikkuna::taytaLinkit()
@@ -387,6 +409,7 @@ void Paaikkuna::taytaLinkit()
     }
     if (m_linkit->count())
         m_linkit->setCurrentRow(qBound(0, valittu, m_linkit->count() - 1));
+    sovellaHaku();
 }
 
 void Paaikkuna::taytaBuildit()
@@ -418,6 +441,7 @@ void Paaikkuna::taytaBuildit()
     }
     if (m_buildit->topLevelItemCount())
         m_buildit->setCurrentItem(m_buildit->topLevelItem(qBound(0, kohta >= 0 ? kohta : valittu, m_buildit->topLevelItemCount() - 1)));
+    sovellaHaku();
 }
 
 void Paaikkuna::naytaTila(QTreeWidgetItem *it, const BuildTila &t)
@@ -703,6 +727,130 @@ void Paaikkuna::asetaBuilditPaalle(bool paalla)
         if (paalla && isVisible())
             paivitaBuildit();
     }
+}
+
+// --- Quick search -moduuli (v0.8.0) ----------------------------------------------------------------
+
+void Paaikkuna::asetaPikahakuPaalle(bool paalla)
+{
+    const bool muuttui = m_sisalto.pikahakuPaalla != paalla;
+    m_sisalto.pikahakuPaalla = paalla;
+    delete m_hakuNappain;   // pois päältä Ctrl+F:ää ei ole
+    m_hakuNappain = nullptr;
+    if (paalla) {
+        m_hakuNappain = new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_F), m_koti);
+        m_hakuNappain->setContext(Qt::WidgetWithChildrenShortcut);   // Notes-välilehdellä Ctrl+F jää sille
+        connect(m_hakuNappain, &QShortcut::activated, this, [this] { avaaHaku(); });
+    } else {
+        suljeHaku();
+    }
+    if (muuttui) {
+        tallenna();
+        ilmoita(paalla ? QStringLiteral("Quick search module on: Ctrl+F searches (Ctrl+Shift+F turns off)")
+                       : QStringLiteral("Quick search module off (Ctrl+Shift+F)"));
+    }
+}
+
+void Paaikkuna::avaaHaku()
+{
+    if (!m_sisalto.pikahakuPaalla)
+        return;
+    m_valilehdet->setCurrentWidget(m_koti);
+    m_haku2->show();
+    m_haku2->setFocus();
+    m_haku2->selectAll();
+}
+
+void Paaikkuna::suljeHaku()
+{
+    const bool kohdistus = m_haku2->hasFocus();
+    m_haku2->clear();   // textChanged palauttaa rivit
+    m_haku2->hide();
+    sovellaHaku();
+    if (kohdistus)
+        m_ohjelmat->setFocus();
+}
+
+void Paaikkuna::sovellaHaku()
+{
+    if (!m_haku2)
+        return;
+    const QString h = m_haku2->isHidden() ? QString() : m_haku2->text().trimmed();
+    for (Osio o : {Osio::Ohjelmat, Osio::Linkit}) {
+        QListWidget *l = lista(o);
+        for (int i = 0; i < l->count(); ++i) {
+            const Kohde &k = kohteet(o).at(l->item(i)->data(RooliIndeksi).toInt());
+            l->item(i)->setHidden(!pikahaku::osuu(k.nimi + QLatin1Char(' ') + k.kohde, h));
+        }
+    }
+    for (int i = 0; i < m_buildit->topLevelItemCount(); ++i) {
+        QTreeWidgetItem *it = m_buildit->topLevelItem(i);
+        it->setHidden(!pikahaku::osuu(rivinRepo(it).nimi, h));
+    }
+    if (!h.isEmpty())
+        statusBar()->showMessage(osumia() == 0 ? QStringLiteral("No matches for \"%1\"").arg(h)
+                                               : QStringLiteral("%1 match(es) · Enter opens the first · ↓ to results").arg(osumia()));
+    else if (m_haku2->isVisible())
+        statusBar()->clearMessage();
+}
+
+int Paaikkuna::osumia() const
+{
+    int n = 0;
+    for (QListWidget *l : {m_ohjelmat, m_linkit})
+        for (int i = 0; i < l->count(); ++i)
+            n += !l->item(i)->isHidden();
+    if (m_sisalto.builditPaalla)
+        for (int i = 0; i < m_buildit->topLevelItemCount(); ++i)
+            n += !m_buildit->topLevelItem(i)->isHidden();
+    return n;
+}
+
+bool Paaikkuna::valitseHaunTulos()
+{
+    for (QListWidget *l : {m_ohjelmat, m_linkit})
+        for (int i = 0; i < l->count(); ++i)
+            if (!l->item(i)->isHidden()) {
+                l->setCurrentRow(i);
+                l->setFocus();
+                return true;
+            }
+    if (m_sisalto.builditPaalla)
+        for (int i = 0; i < m_buildit->topLevelItemCount(); ++i)
+            if (!m_buildit->topLevelItem(i)->isHidden()) {
+                m_buildit->setCurrentItem(m_buildit->topLevelItem(i));
+                m_buildit->setFocus();
+                return true;
+            }
+    return false;
+}
+
+void Paaikkuna::avaaHaunTulos()
+{
+    if (m_haku2->text().trimmed().isEmpty() || !valitseHaunTulos())
+        return;
+    if (!m_kaynnistysEsto)
+        avaaValittu();   // ohjelma tai linkki käynnistyy; Builds-rivillä ajon sivu, kuten Enter listassa
+    // Haku pois, mutta valinta jää avattuun kohteeseen.
+    m_haku2->clear();
+    m_haku2->hide();
+    sovellaHaku();
+}
+
+bool Paaikkuna::eventFilter(QObject *o, QEvent *e)
+{
+    if (o == m_haku2 && e->type() == QEvent::KeyPress) {
+        const auto *k = static_cast<QKeyEvent *>(e);
+        if (k->key() == Qt::Key_Escape) {
+            suljeHaku();
+            return true;
+        }
+        if (k->key() == Qt::Key_Down) {
+            valitseHaunTulos();   // tuloksiin; suodatus jää voimaan, Ctrl+F palaa kenttään
+            return true;
+        }
+    }
+    return QMainWindow::eventFilter(o, e);
 }
 
 // --- Downloads-moduuli (v0.7.0) --------------------------------------------------------------------
@@ -1018,6 +1166,7 @@ void Paaikkuna::naytaOhje()
                        "<tr><td><b>U</b></td><td>Apps / Builds: update (runs the repo's install script); ↑ = newer build</td></tr>"
                        "<tr><td><b>Ctrl+Shift+M</b></td><td>Notes module on / off; Ctrl+4 opens Notes</td></tr>"
                        "<tr><td><b>Ctrl+Shift+D</b></td><td>Downloads module on / off: item count in the Windows heading, D opens Ullakko there</td></tr>"
+                       "<tr><td><b>Ctrl+Shift+F</b></td><td>Quick search module on / off: Ctrl+F searches apps, links and repositories, Enter opens the first, Esc clears</td></tr>"
                        "<tr><td><b>Notes</b></td><td>Ins new · F2 rename · Del delete · Enter edit · Esc list · Ctrl+S sync</td></tr>"
                        "</table><p>Drop programs, shortcuts or folders on the window to add them.<br>"
                        "Settings: %1</p>")

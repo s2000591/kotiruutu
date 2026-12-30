@@ -8,6 +8,7 @@
 #include "muistio.h"
 #include "paivitykset.h"
 #include "lataukset.h"
+#include "pikahaku.h"
 
 #include <QDir>
 #include <QSignalSpy>
@@ -388,6 +389,17 @@ private slots:
         QCOMPARE(buildit::ika(nyt.addSecs(-3 * 3600), nyt), QStringLiteral("3 h ago"));
         QCOMPARE(buildit::ika(nyt.addDays(-2), nyt), QStringLiteral("2 d ago"));
         QCOMPARE(buildit::ika(QDateTime(), nyt), QString());
+    }
+
+    void pikahakuOsuu()
+    {
+        QVERIFY(pikahaku::osuu(QStringLiteral("Pum Mini C:/dev/pum/PumMini.exe"), QStringLiteral("pum mi")));
+        QVERIFY(pikahaku::osuu(QStringLiteral("Pum Mini"), QStringLiteral("  MINI   pum ")));
+        QVERIFY(!pikahaku::osuu(QStringLiteral("Pum Mini"), QStringLiteral("pum maxi")));
+        QVERIFY(pikahaku::osuu(QStringLiteral("mikä tahansa"), QString()));   // tyhjä haku näyttää kaiken
+        QVERIFY(pikahaku::osuu(QStringLiteral("Äänitys"), QStringLiteral("ääni")));
+        Sisalto s;
+        QVERIFY(!s.pikahakuPaalla);
     }
 
     void latauksetLaskuri()

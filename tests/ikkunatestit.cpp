@@ -11,6 +11,7 @@
 #include <QFile>
 #include <QTimer>
 #include <QListWidget>
+#include <QLineEdit>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTreeWidget>
@@ -94,6 +95,83 @@ private slots:
         QVERIFY(!w2.sisalto().builditPaalla);
         w.asetaBuilditPaalle(true);
         QVERIFY(w.buildiLista()->isVisible());
+    }
+
+    void pikahakuModuuli()
+    {
+        QTemporaryDir d;
+        const QString polku = d.filePath(QStringLiteral("k.json"));
+        Sisalto s = asetukset::oletukset();
+        s.ohjelmat = {Kohde{QStringLiteral("Ullakko"), QStringLiteral("C:/dev/ullakko/Ullakko.exe"), {}},
+                      Kohde{QStringLiteral("Lipasto"), QStringLiteral("C:/dev/photos/Lipasto.exe"), {}},
+                      Kohde{QStringLiteral("Renoise"), QStringLiteral("C:/Program Files/Renoise/Renoise.exe"), {}}};
+        s.linkit = {Kohde{QStringLiteral("Downloads"), QStringLiteral("%USERPROFILE%\\Downloads"), {}},
+                    Kohde{QStringLiteral("Sound settings"), QStringLiteral("ms-settings:sound"), {}}};
+        s.repot = {Repo{QStringLiteral("s2000591/ullakko"), {}}, Repo{QStringLiteral("s2000591/pum"), {}}};
+        s.loydaRepot = false;
+        QVERIFY(asetukset::kirjoita(polku, s));
+        Paaikkuna w(polku);
+        w.setGh(QStringLiteral("ei-gh-testeissa"));
+        w.asetaKaynnistysEsto(true);
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        auto nakyvat = [](QListWidget *l) {
+            QStringList n;
+            for (int i = 0; i < l->count(); ++i)
+                if (!l->item(i)->isHidden())
+                    n << l->item(i)->text();
+            return n;
+        };
+        // Oletuksena pois: kenttää ei näy eikä Ctrl+F tee mitään.
+        QVERIFY(!w.hakuKentta()->isVisible());
+        w.avaaHaku();
+        QVERIFY(!w.hakuKentta()->isVisible());
+        w.asetaPikahakuPaalle(true);
+        QVERIFY(!w.hakuKentta()->isVisible());   // päälläkin kenttä näkyy vasta Ctrl+F:llä
+        w.avaaHaku();
+        QVERIFY(w.hakuKentta()->isVisible());
+        // Kirjoitus suodattaa kaikki kolme osiota; haku osuu myös polkuun.
+        QTest::keyClicks(w.hakuKentta(), QStringLiteral("ulla"));
+        QCOMPARE(nakyvat(w.ohjelmaLista()), QStringList{QStringLiteral("Ullakko")});
+        QVERIFY(nakyvat(w.linkkiLista()).isEmpty());
+        QVERIFY(!w.buildiLista()->topLevelItem(0)->isHidden());
+        QVERIFY(w.buildiLista()->topLevelItem(1)->isHidden());
+        QCOMPARE(w.osumia(), 2);
+        w.hakuKentta()->setText(QStringLiteral("photos"));
+        QCOMPARE(nakyvat(w.ohjelmaLista()), QStringList{QStringLiteral("Lipasto")});
+        // ↓ siirtää tuloksiin, suodatus jää.
+        QTest::keyClick(w.hakuKentta(), Qt::Key_Down);
+        QCOMPARE(w.ohjelmaLista()->currentItem()->text(), QStringLiteral("Lipasto"));
+        QCOMPARE(nakyvat(w.ohjelmaLista()).size(), 1);
+        // Enter avaa ensimmäisen osuman (käynnistys estetty testissä) ja sulkee haun; valinta jää siihen.
+        w.avaaHaku();
+        w.hakuKentta()->setText(QStringLiteral("sound"));
+        QTest::keyClick(w.hakuKentta(), Qt::Key_Return);
+        QCOMPARE(w.linkkiLista()->currentItem()->text(), QStringLiteral("Sound settings"));
+        QVERIFY(!w.hakuKentta()->isVisible());
+        QCOMPARE(nakyvat(w.ohjelmaLista()).size(), 3);
+        QCOMPARE(nakyvat(w.linkkiLista()).size(), 2);
+        // Ei osumia: kerrotaan, Enter ei tee mitään. Esc tyhjentää.
+        w.avaaHaku();
+        w.hakuKentta()->setText(QStringLiteral("zzzz"));
+        QCOMPARE(w.osumia(), 0);
+        QVERIFY(w.statusBar()->currentMessage().contains(QStringLiteral("No matches")));
+        QTest::keyClick(w.hakuKentta(), Qt::Key_Return);
+        QVERIFY(w.hakuKentta()->isVisible());
+        QTest::keyClick(w.hakuKentta(), Qt::Key_Escape);
+        QVERIFY(!w.hakuKentta()->isVisible());
+        QCOMPARE(nakyvat(w.ohjelmaLista()).size(), 3);
+        // Suodatus säilyy, kun lista täytetään uudelleen (esim. buildien päivitys kesken haun).
+        w.avaaHaku();
+        w.hakuKentta()->setText(QStringLiteral("reno"));
+        w.lisaaKohde(Paaikkuna::Osio::Ohjelmat, Kohde{QStringLiteral("Vihko"), QStringLiteral("C:/dev/vihko/Vihko.exe"), {}});
+        QCOMPARE(nakyvat(w.ohjelmaLista()), QStringList{QStringLiteral("Renoise")});
+        // Säilyy asetuksissa; pois päältä haku sulkeutuu ja rivit palaavat.
+        Paaikkuna w2(polku);
+        QVERIFY(w2.sisalto().pikahakuPaalla);
+        w.asetaPikahakuPaalle(false);
+        QVERIFY(!w.hakuKentta()->isVisible());
+        QCOMPARE(nakyvat(w.ohjelmaLista()).size(), 4);
     }
 
     void latauksetModuuli()

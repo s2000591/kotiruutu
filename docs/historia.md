@@ -1,5 +1,19 @@
 # Versiohistoria
 
+## v0.8.0 (30.12.2026): Quick search -moduuli (oletuksena pois)
+
+Kehittäjä 30.12.2026: "Tee 2 4 ja 5" (4 = tiekartan kohta 4, pikahaku). Haarassa `kehitys/pikahaku-0.8`.
+
+- **Ctrl+Shift+F** kytkee moduulin. Päällä **Ctrl+F** avaa hakukentän Home-näkymän yläreunaan.
+- Kirjoittaminen suodattaa Apps-, Windows- ja Builds-osiot yhtä aikaa. Kaikkien sanojen pitää
+  löytyä nimestä tai kohteen polusta ("pum mi" osuu Pum Miniin, "photos" Lipastoon).
+- **Enter** avaa ensimmäisen osuman (Apps, sitten Windows, sitten Builds: ajon sivu) ja sulkee haun.
+  **↓** siirtää tuloksiin suodatuksen pysyessä, **Esc** tyhjentää ja sulkee.
+- Pois päältä kenttää eikä Ctrl+F:ää ole. Notes-välilehdellä Ctrl+F ei avaa hakua.
+- Clauden rajaus: muistiinpanoja ei haeta vielä (tiekartan kohdassa mainittu "ja muistiinpanot").
+- Ydin `src/pikahaku.h`. Testit: pikahakuOsuu, pikahakuModuuli.
+- **Ei testattu:** Windowsissa ajaminen.
+
 ## v0.7.0 (30.12.2026): Downloads-moduuli (oletuksena pois)
 
 Kehittäjä 30.12.2026: "katso mihin kotiruutu ja ullakko jäi ja jatka niitä". Tiekartan kohta 3.

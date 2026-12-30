@@ -29,6 +29,8 @@ otetaan käyttöön. Samat näppäimet kuin Lipastossa ja Ullakossa, kun toimint
 | Ctrl+Shift+M | Notes-moduuli päälle / pois (v0.3.0) |
 | Ctrl+Shift+D | Downloads-moduuli päälle / pois (v0.7.0) |
 | D | Downloads-moduuli (vain päällä ollessaan): avaa Ullakko Lataukset-kansioon (v0.7.0). Ei toimi Notes-välilehdellä |
+| Ctrl+Shift+F | Quick search -moduuli päälle / pois (v0.8.0) |
+| Ctrl+F | Quick search (vain päällä ollessaan): hakukenttä; Enter avaa ensimmäisen, ↓ tuloksiin, Esc tyhjentää (v0.8.0). Sama näppäin kuin Ullakon suodatus |
 | F1 | Pikanäppäimet |
 
 ## Notes-välilehti (v0.3.0)

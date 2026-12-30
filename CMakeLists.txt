@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(Kotiruutu VERSION 0.7.0 LANGUAGES CXX)
+project(Kotiruutu VERSION 0.8.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -16,6 +16,7 @@ add_library(kotiruutu_ydin STATIC
     src/paivitykset.cpp src/paivitykset.h
     src/muistio.cpp src/muistio.h
     src/lataukset.cpp src/lataukset.h
+    src/pikahaku.h
 )
 target_include_directories(kotiruutu_ydin PUBLIC src)
 target_link_libraries(kotiruutu_ydin PUBLIC Qt6::Core Qt6::Gui)

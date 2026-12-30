@@ -18,6 +18,7 @@ class MuistioNakyma;
 class SkriptinAjo;
 class QTreeWidget;
 class QTreeWidgetItem;
+class QLineEdit;
 class QFileSystemWatcher;
 class QShortcut;
 class QWidget;
@@ -62,6 +63,14 @@ public:
     QString ullakonPolku() const;                // Apps-listan Ullakko; tyhjä, jos ei ole
     QStringList viimeisinKaynnistys() const { return m_kaynnistetty; }  // testit: ohjelma ja argumentit
     void asetaKaynnistysEsto(bool e) { m_kaynnistysEsto = e; }          // testit: ei käynnistetä oikeasti
+    void asetaPikahakuPaalle(bool paalla);       // Ctrl+Shift+F (Quick search -moduuli, v0.8.0)
+    void avaaHaku();                             // Ctrl+F: hakukenttä näkyviin ja kohdistus siihen
+    void suljeHaku();                            // Esc: haku tyhjäksi, kaikki rivit takaisin
+    void sovellaHaku();                          // piilottaa rivit, jotka eivät osu
+    bool valitseHaunTulos();                     // ensimmäinen osuma valituksi ja kohdistetuksi; false = ei osumia
+    void avaaHaunTulos();                        // Enter hakukentässä
+    QLineEdit *hakuKentta() const { return m_haku2; }
+    int osumia() const;
     void paivita();                              // U: valitun ohjelman / repon hae-skripti
     Muistio *muistio() const { return m_muistio; }
     MuistioNakyma *muistioNakyma() const { return m_muistioNakyma; }
@@ -75,6 +84,7 @@ protected:
     void closeEvent(QCloseEvent *e) override;
     void showEvent(QShowEvent *e) override;
     void changeEvent(QEvent *e) override;
+    bool eventFilter(QObject *o, QEvent *e) override;
 
 private:
     QWidget *rakennaOsio(const QString &otsikko, QWidget *sisus, QLabel **otsikkoLabel = nullptr);
@@ -139,6 +149,8 @@ private:
     QStringList m_valmistuneet;  // seuratut buildit, jotka valmistuivat tällä kierroksella
     QLabel *m_builditOtsikko = nullptr;
     QLabel *m_linkitOtsikko = nullptr;
+    QLineEdit *m_haku2 = nullptr;           // pikahaun kenttä (piilossa, kun haku ei ole auki)
+    QShortcut *m_hakuNappain = nullptr;     // Ctrl+F on olemassa vain, kun moduuli on päällä
     QFileSystemWatcher *m_latausVahti = nullptr;
     QShortcut *m_ullakkoNappain = nullptr;  // on olemassa vain, kun Downloads-moduuli on päällä
     QStringList m_kaynnistetty;

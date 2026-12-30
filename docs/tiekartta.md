@@ -18,7 +18,7 @@
    (c) markdownin näyttö (otsikot, listat) tai avaus Vihkossa, (d) haku muistiinpanoista.
 3. ~~Lataukset-laskuri~~ tehty v0.7.0 (Downloads-moduuli, haarassa `kehitys/lataukset-0.7`). Alkuperäinen idea: **Lataukset-laskuri:** Windows-osiossa Lataukset-kansion tiedostomäärä; näppäin avaa Ullakon
    suoraan Latauksiin.
-4. **Pikahaku:** kirjoittaminen suodattaa ohjelmat, linkit, repot (ja muistiinpanot), Enter avaa.
+4. ~~Pikahaku~~ tehty v0.8.0 (Quick search -moduuli, haarassa `kehitys/pikahaku-0.8`); muistiinpanojen haku jäi tekemättä. Alkuperäinen idea: **Pikahaku:** kirjoittaminen suodattaa ohjelmat, linkit, repot (ja muistiinpanot), Enter avaa.
 5. **Viimeisimmät projektit:** Renoisen viimeksi avatut kappaleet, Vihkon viimeiset tiedostot.
 6. **Päivän tila -rivi** ylhäällä: esim. "2 builds failed · 12 files in Downloads · 3 open in Pum".
 7. **Jonojen sisältö Builds-moduuliin:** avoimien kohtien määrä jonotiedostosta (vaatii repojen
