@@ -1,5 +1,18 @@
 # Versiohistoria
 
+## v0.6.0 (30.12.2026): buildit itsestään ajan tasalla
+
+- **Viime aikoina muuttuneet repot (N):** Builds-lista näyttää oman listan jälkeen kursiivilla
+  kaikki omat repot, joihin on pushattu 14 päivän aikana (`gh repo list`), uusin ensin. Uutta
+  projektia ei tarvitse lisätä käsin. F2 ottaa repon omaan listaan, Del piilottaa (Ins tuo
+  takaisin), N kytkee pois. Muistiorepo ei tule listaan.
+- **Kesken olevien seuranta:** jonossa ja käynnissä olevat buildit tarkistetaan minuutin välein.
+  Kun build valmistuu, tilarivi kertoo sen ja tehtäväpalkin kuvake vilkkuu.
+- Osion otsikossa yhteenveto: "3 Builds · 2 running · 1 failed".
+- gh-hakuja enintään 6 rinnakkain, ja jumittunut haku lopetetaan minuutissa.
+- **Päivitä (U) ja ↑ toimivat Loimille** (workflow "Loimi Windows"). Jos repossa ei ole
+  hakuskriptiä, ajetaan koneen oma `C:\dev\hae-<nimi>.bat`.
+
 ## v0.5.0 (16.12.2026): yhteinen teemaluettelo
 
 - Yhteinen teemaluettelo (kehittäjä 16.12.2026: "yhteinen teemaluettelo ok, hyvä idea"): samat teemat Kotiruudussa, Ullakossa ja Vihkossa (src/teemat.* yhteinen tiedosto).

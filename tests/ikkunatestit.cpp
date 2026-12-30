@@ -2,6 +2,7 @@
 #include "paaikkuna.h"
 
 #include <QApplication>
+#include <QStatusBar>
 #include <QTabWidget>
 #include "muistio.h"
 #include "muistionakyma.h"
@@ -42,8 +43,7 @@ private slots:
         const QString polku = d.filePath(QStringLiteral("k.json"));
         {
             Paaikkuna w(polku);
-            w.haku()->setGh(QStringLiteral("ei-gh-testeissa"));  // ei oikeita verkkohakuja
-            w.paivitysHaku()->setGh(QStringLiteral("ei-gh-testeissa"));
+            w.setGh(QStringLiteral("ei-gh-testeissa"));  // ei oikeita verkkohakuja
             w.show();
             QVERIFY(QTest::qWaitForWindowExposed(&w));
             const int alku = w.sisalto().ohjelmat.size();
@@ -85,7 +85,7 @@ private slots:
         QTemporaryDir d;
         const QString polku = d.filePath(QStringLiteral("k.json"));
         Paaikkuna w(polku);
-        w.haku()->setGh(QStringLiteral("ei-gh-testeissa"));
+        w.setGh(QStringLiteral("ei-gh-testeissa"));
         w.show();
         QVERIFY(QTest::qWaitForWindowExposed(&w));
         w.asetaBuilditPaalle(false);
@@ -94,6 +94,88 @@ private slots:
         QVERIFY(!w2.sisalto().builditPaalla);
         w.asetaBuilditPaalle(true);
         QVERIFY(w.buildiLista()->isVisible());
+    }
+
+    void viimeisetRepotListaan()
+    {
+        QTemporaryDir d;
+        const QString polku = d.filePath(QStringLiteral("k.json"));
+        const QString uusi = QStringLiteral("s2000591/uusi"), toinen = QStringLiteral("s2000591/toinen");
+        {
+            Paaikkuna w(polku);
+            w.setGh(QStringLiteral("ei-gh-testeissa"));
+            const int omat = w.sisalto().repot.size();
+            const QString oma = w.sisalto().repot.first().nimi;
+            auto *luettelo = w.findChild<RepoLuettelo *>();
+            // Omassa listassa oleva ja muistio eivät tule toiseen kertaan.
+            emit luettelo->valmis(true, {uusi, oma, w.sisalto().muistioRepo, toinen});
+            QCOMPARE(w.loydetytRepot(), (QStringList{uusi, toinen}));
+            QCOMPARE(w.buildiLista()->topLevelItemCount(), omat + 2);
+            QCOMPARE(w.sisalto().repot.size(), omat);  // ei tallennu omaan listaan
+            emit luettelo->valmis(false, {});          // verkkovirhe ei tyhjennä
+            QCOMPARE(w.loydetytRepot().size(), 2);
+
+            // Del piilottaa pysyvästi, valinta seuraa repoa.
+            w.show();
+            QVERIFY(QTest::qWaitForWindowExposed(&w));
+            w.buildiLista()->setFocus();
+            w.buildiLista()->setCurrentItem(w.buildiLista()->topLevelItem(omat + 1));
+            emit luettelo->valmis(true, {toinen, uusi});
+            QCOMPARE(w.buildiLista()->currentItem()->text(1), QStringLiteral("toinen"));
+            w.buildiLista()->setCurrentItem(w.buildiLista()->topLevelItem(omat + 1));
+            w.poista(false);
+            QCOMPARE(w.loydetytRepot(), QStringList{toinen});
+            QCOMPARE(w.sisalto().piilotetut, QStringList{uusi});
+            emit luettelo->valmis(true, {toinen, uusi});
+            QCOMPARE(w.loydetytRepot(), QStringList{toinen});
+
+            QTest::keyClick(w.buildiLista(), Qt::Key_N);
+            QVERIFY(w.loydetytRepot().isEmpty());
+            QCOMPARE(w.buildiLista()->topLevelItemCount(), omat);
+        }
+        Paaikkuna w2(polku);
+        QVERIFY(!w2.sisalto().loydaRepot);
+        QCOMPARE(w2.sisalto().piilotetut, QStringList{uusi});
+    }
+
+    void keskenOlevanSeuranta()
+    {
+        QTemporaryDir d;
+        const QString polku = d.filePath(QStringLiteral("k.json"));
+        Sisalto s;
+        s.repot = {{QStringLiteral("s2000591/a"), {}}, {QStringLiteral("s2000591/b"), {}}};
+        s.loydaRepot = false;
+        QVERIFY(asetukset::kirjoita(polku, s));
+        Paaikkuna w(polku);
+        w.setGh(QStringLiteral("ei-gh-testeissa"));
+        QSignalSpy spy(w.haku(), &BuildHaku::valmis);
+        const auto kierros = [&](BuildTila::Tila a, BuildTila::Tila b) {
+            // Oikea haku epäonnistuu (ei gh:ta); tulokset annetaan itse sen jälkeen.
+            w.paivitaBuildit();
+            QTRY_COMPARE_WITH_TIMEOUT(spy.count(), 2, 5000);
+            spy.clear();
+            BuildTila ta, tb;
+            ta.tila = a;
+            tb.tila = b;
+            w.lisaaHakuja(2);
+            emit w.haku()->valmis(QStringLiteral("s2000591/a"), ta);
+            emit w.haku()->valmis(QStringLiteral("s2000591/b"), tb);
+            spy.clear();
+        };
+        kierros(BuildTila::Tila::Kaynnissa, BuildTila::Tila::Epaonnistui);
+        QCOMPARE(w.buildienOtsikko(), QStringLiteral("3  Builds · 1 running · 1 failed"));
+        // Seuranta hakee vain kesken olevan, eikä verkkovirhe pyyhi sen tilaa.
+        w.seuraaKeskeneraisia();
+        QTRY_COMPARE_WITH_TIMEOUT(spy.count(), 1, 5000);
+        QCOMPARE(spy.at(0).at(0).toString(), QStringLiteral("s2000591/a"));
+        QCOMPARE(w.buildiLista()->topLevelItem(0)->text(2), QStringLiteral("Running"));
+        spy.clear();
+        BuildTila ok;
+        ok.tila = BuildTila::Tila::Onnistui;
+        w.lisaaHakuja(1);
+        emit w.haku()->valmis(QStringLiteral("s2000591/a"), ok);
+        QCOMPARE(w.statusBar()->currentMessage(), QStringLiteral("Finished: a passed"));
+        QCOMPARE(w.buildienOtsikko(), QStringLiteral("3  Builds · 1 failed"));
     }
 
     void muistioModuuliValilehdeksi()
@@ -181,7 +263,7 @@ private slots:
         f.setPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
 
         Paaikkuna w(d.filePath(QStringLiteral("k.json")));
-        w.haku()->setGh(gh);
+        w.setGh(gh);
         QSignalSpy spy(w.haku(), &BuildHaku::valmis);
         w.paivitaBuildit();
         QTRY_COMPARE_WITH_TIMEOUT(spy.count(), w.sisalto().repot.size(), 10000);
@@ -193,7 +275,7 @@ private slots:
     {
         QTemporaryDir d;
         Paaikkuna w(d.filePath(QStringLiteral("k.json")));
-        w.haku()->setGh(d.filePath(QStringLiteral("ei-gh")));
+        w.setGh(d.filePath(QStringLiteral("ei-gh")));
         QSignalSpy spy(w.haku(), &BuildHaku::valmis);
         w.paivitaBuildit();
         QTRY_VERIFY_WITH_TIMEOUT(spy.count() >= 1, 10000);

@@ -6,6 +6,7 @@
 - **v0.2.0 (16.12.2026):** teema Light / Dark / System, oletus Light.
 - **v0.3.0 (16.12.2026):** Päivitä (U) ja Notes-moduuli (yhteinen muistio Clauden kanssa).
 - **v0.4.0 (16.12.2026):** teemamoottori (roolivärit, 9 valmista teemaa, valitsin Ctrl+Shift+T).
+- **v0.6.0 (30.12.2026):** viime aikoina muuttuneet repot itsestään (N), kesken olevien buildien seuranta, Loimen päivitys.
 
 ## Muutosjono (ideat, toteutetaan vasta luvalla)
 

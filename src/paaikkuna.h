@@ -36,10 +36,16 @@ public:
     QListWidget *linkkiLista() const { return m_linkit; }
     QTreeWidget *buildiLista() const { return m_buildit; }
     BuildHaku *haku() const { return m_haku; }
+    void setGh(const QString &ohjelma);          // testit: kaikki gh-haut
+    void lisaaHakuja(int n) { m_kesken += n; }   // testit: valmis-signaalit annetaan itse
+    QStringList loydetytRepot() const;           // itsestään listaan tulleet (ei tallenneta)
+    QString buildienOtsikko() const;             // "3  Builds · 1 running"
     bool tallennusEstetty() const { return m_tallennusEsto; }
 
     void lisaaKohde(Osio osio, const Kohde &k);  // raahaus ja testit
     void paivitaBuildit();                       // F5
+    void asetaLoydaRepot(bool paalla);           // N: viime aikoina muuttuneet repot listaan
+    void seuraaKeskeneraisia();                  // ajastin: kesken olevien buildien tila uudelleen
     void asetaBuilditPaalle(bool paalla);        // Ctrl+B
     void siirra(int suunta);                     // Ctrl+↑ / Ctrl+↓ kohdistetussa osiossa
     void poista(bool kysy = true);               // Del
@@ -108,4 +114,18 @@ private:
     QWidget *m_koti = nullptr;
     bool m_haettuKerran = false;
     int m_kesken = 0;  // käynnissä olevat haut (tilarivin yhteenveto, kun kaikki valmiina)
+
+    // Builds-rivit: ensin käyttäjän oma lista, sitten itsestään löytyneet (N).
+    QList<Repo> kaikkiRepot() const;
+    Repo rivinRepo(const QTreeWidgetItem *it) const;
+    bool onLoydetty(const QTreeWidgetItem *it) const;
+    void haeTila(const QString &repo);
+    void naytaLoydetyt(const QStringList &repot);
+    void naytaYhteenveto();
+    void poistaLoydetyista(const QString &repo);
+    QList<Repo> m_loydetyt;
+    RepoLuettelo *m_luettelo = nullptr;
+    QTimer *m_seuranta = nullptr;
+    QStringList m_valmistuneet;  // seuratut buildit, jotka valmistuivat tällä kierroksella
+    QLabel *m_builditOtsikko = nullptr;
 };

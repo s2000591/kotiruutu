@@ -2,6 +2,7 @@
 
 #include <QList>
 #include <QString>
+#include <QStringList>
 
 // Yksi käynnistettävä asia: ohjelma, kansio, Windowsin asetussivu (ms-settings:), ohjauspaneelin
 // osa (.cpl), hallintakonsoli (.msc), pikakuvake (.lnk) tai verkko-osoite.
@@ -33,6 +34,8 @@ struct Sisalto
     QList<Kohde> linkit;
     QList<Repo> repot;
     bool builditPaalla = true;  // Builds-moduuli (docs/suunnitelma.md)
+    bool loydaRepot = true;     // Builds: viime aikoina muuttuneet repot listaan itsestään (N)
+    QStringList piilotetut;     // Builds: itsestään löytyneet, jotka käyttäjä poisti (Del)
     QString teema = QStringLiteral("light");  // light / dark / system (teemat.h)
     bool muistioPaalla = false;  // Notes-moduuli (oletuksena pois)
     QString muistioRepo = QStringLiteral("s2000591/muistio");

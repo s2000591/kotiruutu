@@ -45,6 +45,8 @@ enum Sarake { SMerkki, SRepo, STila, SOtsikko, SHaara, SAika, SJono, SAsennettu,
 
 constexpr int RooliIndeksi = Qt::UserRole + 1;
 constexpr int PaivitysVali = 10 * 60 * 1000;  // buildit 10 min välein, kun ikkuna on auki
+constexpr int SeurantaVali = 60 * 1000;       // kesken olevat buildit minuutin välein
+constexpr int LoytoPaivat = 14;               // näin tuoreet repot tulevat listaan itsestään
 
 QIcon kuvake(const Kohde &k)
 {
@@ -152,7 +154,7 @@ Paaikkuna::Paaikkuna(const QString &polku, QWidget *parent)
 
     auto *alarivi = new QSplitter(Qt::Horizontal);
     alarivi->addWidget(rakennaOsio(QStringLiteral("&2  Windows"), m_linkit));
-    m_builditOsio = rakennaOsio(QStringLiteral("&3  Builds"), m_buildit);
+    m_builditOsio = rakennaOsio(QStringLiteral("&3  Builds"), m_buildit, &m_builditOtsikko);
     alarivi->addWidget(m_builditOsio);
     alarivi->setStretchFactor(0, 1);
     alarivi->setStretchFactor(1, 3);
@@ -177,17 +179,14 @@ Paaikkuna::Paaikkuna(const QString &polku, QWidget *parent)
     setCentralWidget(m_valilehdet);
 
     m_paivitysHaku = new BuildHaku(this);
-    m_paivitysHaku->setSuodatin({QStringLiteral("-w"), QStringLiteral("Build"), QStringLiteral("-b"), QStringLiteral("main"),
-                                 QStringLiteral("-s"), QStringLiteral("success")});
+    m_paivitysHaku->setSuodatin({QStringLiteral("-b"), QStringLiteral("main"), QStringLiteral("-s"), QStringLiteral("success")});
     connect(m_paivitysHaku, &BuildHaku::valmis, this, [this](const QString &repo, const BuildTila &t) {
         if (t.tila == BuildTila::Tila::Onnistui)
             m_uusinOnnistunut.insert(repo, t.aika);
         taytaOhjelmat();
         for (int i = 0; i < m_buildit->topLevelItemCount(); ++i) {
             QTreeWidgetItem *it = m_buildit->topLevelItem(i);
-            const int r = it->data(SRepo, RooliIndeksi).toInt();
-            if (r >= 0 && r < m_sisalto.repot.size())
-                naytaTila(it, m_tilat.value(m_sisalto.repot.at(r).nimi));
+            naytaTila(it, m_tilat.value(rivinRepo(it).nimi));
         }
     });
     m_skripti = new SkriptinAjo(this);
@@ -197,22 +196,29 @@ Paaikkuna::Paaikkuna(const QString &polku, QWidget *parent)
 
     m_haku = new BuildHaku(this);
     connect(m_haku, &BuildHaku::valmis, this, [this](const QString &repo, const BuildTila &t) {
-        m_tilat.insert(repo, t);
-        if (--m_kesken == 0) {
-            int vikoja = 0;
-            for (const Repo &r : m_sisalto.repot)
-                vikoja += m_tilat.value(r.nimi).tila == BuildTila::Tila::Epaonnistui;
-            ilmoita(vikoja ? QStringLiteral("Builds checked %1 · %2 failed").arg(QTime::currentTime().toString(QStringLiteral("HH:mm"))).arg(vikoja)
-                           : QStringLiteral("Builds checked %1").arg(QTime::currentTime().toString(QStringLiteral("HH:mm"))),
-                    vikoja > 0);
-        }
+        // Verkkokatko ei pyyhi pois tietoa kesken olevasta buildista: seuranta jatkuu.
+        const BuildTila vanha = m_tilat.value(repo);
+        if (buildit::kesken(vanha.tila) && !buildit::kesken(t.tila) && t.tila != BuildTila::Tila::Virhe)
+            m_valmistuneet.append(QStringLiteral("%1 %2").arg(lyhytNimi(repo), buildit::tilanNimi(t.tila).toLower()));
+        if (!(buildit::kesken(vanha.tila) && t.tila == BuildTila::Tila::Virhe))
+            m_tilat.insert(repo, t);
+        if (--m_kesken == 0)
+            naytaYhteenveto();
         for (int i = 0; i < m_buildit->topLevelItemCount(); ++i) {
             QTreeWidgetItem *it = m_buildit->topLevelItem(i);
-            const int r = it->data(SRepo, RooliIndeksi).toInt();
-            if (r >= 0 && r < m_sisalto.repot.size() && m_sisalto.repot.at(r).nimi == repo)
-                naytaTila(it, t);
+            if (rivinRepo(it).nimi == repo)
+                naytaTila(it, m_tilat.value(repo));
         }
     });
+    m_luettelo = new RepoLuettelo(this);
+    connect(m_luettelo, &RepoLuettelo::valmis, this, [this](bool ok, const QStringList &repot) {
+        if (ok)  // virheessä edelliset löydöt jäävät; repojen omat haut kertovat syyn
+            naytaLoydetyt(repot);
+    });
+    m_seuranta = new QTimer(this);
+    m_seuranta->setSingleShot(true);
+    m_seuranta->setInterval(SeurantaVali);
+    connect(m_seuranta, &QTimer::timeout, this, &Paaikkuna::seuraaKeskeneraisia);
     m_ajastin = new QTimer(this);
     m_ajastin->setInterval(PaivitysVali);
     connect(m_ajastin, &QTimer::timeout, this, [this] {
@@ -280,6 +286,8 @@ void Paaikkuna::rakennaToiminnot()
          {m_buildit});
     teko(QStringLiteral("Update (run install script)"), QKeySequence(Qt::Key_U), [this] { paivita(); },
          {m_ohjelmat, m_buildit});
+    teko(QStringLiteral("Show recently changed repositories (on / off)"), QKeySequence(Qt::Key_N),
+         [this] { asetaLoydaRepot(!m_sisalto.loydaRepot); }, {m_buildit});
     teko(QStringLiteral("Add…"), QKeySequence(Qt::Key_Insert), [this] { lisaa(); }, kaikki);
     teko(QStringLiteral("Edit…"), QKeySequence(Qt::Key_F2), [this] { muokkaa(); }, kaikki);
     teko(QStringLiteral("Move up"), QKeySequence(Qt::CTRL | Qt::Key_Up), [this] { siirra(-1); }, kaikki);
@@ -376,20 +384,32 @@ void Paaikkuna::taytaLinkit()
 void Paaikkuna::taytaBuildit()
 {
     const int valittu = m_buildit->currentItem() ? m_buildit->indexOfTopLevelItem(m_buildit->currentItem()) : 0;
+    const QString valittuRepo = m_buildit->currentItem() ? m_buildit->currentItem()->toolTip(SRepo).section(QLatin1Char('\n'), 0, 0)
+                                                         : QString();
     m_buildit->clear();
-    for (int i = 0; i < m_sisalto.repot.size(); ++i) {
-        const Repo &r = m_sisalto.repot.at(i);
+    const QList<Repo> repot = kaikkiRepot();
+    int kohta = -1;
+    for (int i = 0; i < repot.size(); ++i) {
+        const Repo &r = repot.at(i);
+        if (r.nimi == valittuRepo)
+            kohta = i;  // valinta seuraa repoa, vaikka rivit siirtyvät
         auto *it = new QTreeWidgetItem(m_buildit);
         it->setText(SRepo, lyhytNimi(r.nimi));
         it->setToolTip(SRepo, r.nimi);
         it->setData(SRepo, RooliIndeksi, i);
+        if (i >= m_sisalto.repot.size()) {
+            QFont f = it->font(SRepo);
+            f.setItalic(true);
+            it->setFont(SRepo, f);
+            it->setToolTip(SRepo, r.nimi + QStringLiteral("\nChanged in the last %1 days (N on / off, F2 keep, Del hide)").arg(LoytoPaivat));
+        }
         it->setText(SJono, r.jono.isEmpty() ? QString() : QFileInfo(r.jono).fileName());
         it->setToolTip(SJono, r.jono.isEmpty() ? QStringLiteral("No queue file (F2 to set)")
                                                : QStringLiteral("%1 (Q to open)").arg(r.jono));
         naytaTila(it, m_tilat.value(r.nimi));
     }
     if (m_buildit->topLevelItemCount())
-        m_buildit->setCurrentItem(m_buildit->topLevelItem(qBound(0, valittu, m_buildit->topLevelItemCount() - 1)));
+        m_buildit->setCurrentItem(m_buildit->topLevelItem(qBound(0, kohta >= 0 ? kohta : valittu, m_buildit->topLevelItemCount() - 1)));
 }
 
 void Paaikkuna::naytaTila(QTreeWidgetItem *it, const BuildTila &t)
@@ -415,8 +435,7 @@ void Paaikkuna::naytaTila(QTreeWidgetItem *it, const BuildTila &t)
     it->setText(SAika, buildit::ika(t.aika, QDateTime::currentDateTimeUtc()));
     it->setToolTip(SAika, t.aika.isValid() ? t.aika.toLocalTime().toString(QStringLiteral("d.M.yyyy HH:mm")) : QString());
 
-    const int r = it->data(SRepo, RooliIndeksi).toInt();
-    const QString repo = r >= 0 && r < m_sisalto.repot.size() ? m_sisalto.repot.at(r).nimi : QString();
+    const QString repo = rivinRepo(it).nimi;
     switch (paivityksenTila(repo)) {
     case paivitykset::Tila::Uudempi:
         it->setText(SAsennettu, QStringLiteral("↑ update (U)"));
@@ -458,17 +477,21 @@ paivitykset::Tila Paaikkuna::paivityksenTila(const QString &repo) const
 
 void Paaikkuna::haePaivitykset()
 {
-    QStringList repot;
-    for (const Kohde &k : m_sisalto.ohjelmat) {
-        const auto l = paivitykset::ohjelmanLahde(k.kohde);
-        if (l.kelpaa() && !repot.contains(l.repo, Qt::CaseInsensitive) && !asennettuExe(l.repo).isEmpty())
-            repot.append(l.repo);
-    }
-    for (const Repo &r : m_sisalto.repot)
-        if (!repot.contains(r.nimi, Qt::CaseInsensitive) && !asennettuExe(r.nimi).isEmpty())
-            repot.append(r.nimi);
-    for (const QString &r : repot)
-        m_paivitysHaku->hae(r);
+    QList<paivitykset::Lahde> lahteet;
+    const auto lisaa = [&](const paivitykset::Lahde &l) {
+        if (!l.kelpaa() || asennettuExe(l.repo).isEmpty())
+            return;
+        for (const auto &x : lahteet)
+            if (x.repo.compare(l.repo, Qt::CaseInsensitive) == 0)
+                return;
+        lahteet.append(l);
+    };
+    for (const Kohde &k : m_sisalto.ohjelmat)
+        lisaa(paivitykset::ohjelmanLahde(k.kohde));
+    for (const Repo &r : kaikkiRepot())
+        lisaa(paivitykset::reponLahde(r.nimi));
+    for (const auto &l : lahteet)
+        m_paivitysHaku->hae(l.repo, {QStringLiteral("-w"), l.tyonkulku});
 }
 
 void Paaikkuna::paivita()
@@ -476,7 +499,7 @@ void Paaikkuna::paivita()
     paivitykset::Lahde lahde;
     if (kohdistettuOsio() == Osio::Buildit) {
         if (QTreeWidgetItem *it = m_buildit->currentItem())
-            lahde = paivitykset::reponLahde(m_sisalto.repot.at(it->data(SRepo, RooliIndeksi).toInt()).nimi);
+            lahde = paivitykset::reponLahde(rivinRepo(it).nimi);
     } else if (QListWidgetItem *it = m_ohjelmat->currentItem()) {
         lahde = paivitykset::ohjelmanLahde(m_sisalto.ohjelmat.at(it->data(RooliIndeksi).toInt()).kohde);
         if (!lahde.kelpaa()) {
@@ -517,15 +540,142 @@ void Paaikkuna::paivitaBuildit()
         haePaivitykset();  // Apps-osion ↑-merkit toimivat ilman Builds-moduuliakin
         return;
     }
+    if (m_kesken > 0)
+        return;  // edellinen kierros on vielä kesken (jokainen haku päättyy viimeistään aikarajaan)
     for (int i = 0; i < m_buildit->topLevelItemCount(); ++i) {
         QTreeWidgetItem *it = m_buildit->topLevelItem(i);
         it->setText(SMerkki, buildit::tilanMerkki(BuildTila::Tila::Haetaan));
     }
-    m_kesken = m_sisalto.repot.size();
-    for (const Repo &r : m_sisalto.repot)
-        m_haku->hae(r.nimi);
+    const QList<Repo> repot = kaikkiRepot();
+    for (const Repo &r : repot)
+        haeTila(r.nimi);
+    if (m_sisalto.loydaRepot)
+        m_luettelo->hae(paivitykset::omistaja(), QDateTime::currentDateTimeUtc().addDays(-LoytoPaivat));
     haePaivitykset();
-    ilmoita(QStringLiteral("Checking %1 repositories…").arg(m_sisalto.repot.size()));
+    ilmoita(QStringLiteral("Checking %1 repositories…").arg(repot.size()));
+}
+
+void Paaikkuna::setGh(const QString &ohjelma)
+{
+    m_haku->setGh(ohjelma);
+    m_paivitysHaku->setGh(ohjelma);
+    m_luettelo->setGh(ohjelma);
+}
+
+QStringList Paaikkuna::loydetytRepot() const
+{
+    QStringList l;
+    for (const Repo &r : m_loydetyt)
+        l.append(r.nimi);
+    return l;
+}
+
+QString Paaikkuna::buildienOtsikko() const
+{
+    return m_builditOtsikko->text().remove(QLatin1Char('&'));
+}
+
+QList<Repo> Paaikkuna::kaikkiRepot() const
+{
+    return m_sisalto.repot + m_loydetyt;
+}
+
+Repo Paaikkuna::rivinRepo(const QTreeWidgetItem *it) const
+{
+    return it ? kaikkiRepot().value(it->data(SRepo, RooliIndeksi).toInt()) : Repo{};
+}
+
+bool Paaikkuna::onLoydetty(const QTreeWidgetItem *it) const
+{
+    return it && it->data(SRepo, RooliIndeksi).toInt() >= m_sisalto.repot.size();
+}
+
+void Paaikkuna::haeTila(const QString &repo)
+{
+    ++m_kesken;
+    m_haku->hae(repo);
+}
+
+void Paaikkuna::naytaLoydetyt(const QStringList &repot)
+{
+    if (!m_sisalto.loydaRepot || !m_sisalto.builditPaalla)
+        return;
+    const QStringList vanhat = loydetytRepot();
+    QStringList ohita = m_sisalto.piilotetut;
+    ohita.append(m_sisalto.muistioRepo);  // muistiinpanot, ei koodia
+    for (const Repo &r : m_sisalto.repot)
+        ohita.append(r.nimi);
+    m_loydetyt.clear();
+    for (const QString &nimi : repot)
+        if (!ohita.contains(nimi, Qt::CaseInsensitive))
+            m_loydetyt.append({nimi, {}});
+    if (loydetytRepot() == vanhat)
+        return;
+    taytaBuildit();
+    for (const Repo &r : m_loydetyt)
+        if (!vanhat.contains(r.nimi))
+            haeTila(r.nimi);
+}
+
+void Paaikkuna::poistaLoydetyista(const QString &repo)
+{
+    m_loydetyt.removeIf([&](const Repo &r) { return r.nimi.compare(repo, Qt::CaseInsensitive) == 0; });
+    m_sisalto.piilotetut.removeIf([&](const QString &p) { return p.compare(repo, Qt::CaseInsensitive) == 0; });
+}
+
+void Paaikkuna::asetaLoydaRepot(bool paalla)
+{
+    m_sisalto.loydaRepot = paalla;
+    tallenna();
+    if (!paalla) {
+        m_loydetyt.clear();
+        taytaBuildit();
+        ilmoita(QStringLiteral("Recently changed repositories hidden (N)"));
+        return;
+    }
+    m_luettelo->hae(paivitykset::omistaja(), QDateTime::currentDateTimeUtc().addDays(-LoytoPaivat));
+    ilmoita(QStringLiteral("Showing repositories changed in the last %1 days (N)").arg(LoytoPaivat));
+}
+
+void Paaikkuna::seuraaKeskeneraisia()
+{
+    if (!m_sisalto.builditPaalla || m_kesken > 0)
+        return;  // käynnissä oleva kierros käynnistää seurannan uudelleen lopuksi
+    for (const Repo &r : kaikkiRepot())
+        if (buildit::kesken(m_tilat.value(r.nimi).tila))
+            haeTila(r.nimi);
+}
+
+void Paaikkuna::naytaYhteenveto()
+{
+    int vikoja = 0, kesken = 0;
+    for (const Repo &r : kaikkiRepot()) {
+        const BuildTila::Tila t = m_tilat.value(r.nimi).tila;
+        vikoja += t == BuildTila::Tila::Epaonnistui;
+        kesken += buildit::kesken(t);
+    }
+    QString otsikko = QStringLiteral("&3  Builds");
+    if (kesken)
+        otsikko += QStringLiteral(" · %1 running").arg(kesken);
+    if (vikoja)
+        otsikko += QStringLiteral(" · %1 failed").arg(vikoja);
+    m_builditOtsikko->setText(otsikko);
+
+    if (!m_valmistuneet.isEmpty()) {
+        ilmoita(QStringLiteral("Finished: %1").arg(m_valmistuneet.join(QStringLiteral(", "))), vikoja > 0);
+        QApplication::alert(this);  // tehtäväpalkki vilkkuu, jos ikkuna ei ole edessä
+        m_valmistuneet.clear();
+        haePaivitykset();           // uusi build voi olla päivitys asennettuun (↑)
+    } else {
+        const QString klo = QTime::currentTime().toString(QStringLiteral("HH:mm"));
+        ilmoita(vikoja ? QStringLiteral("Builds checked %1 · %2 failed").arg(klo).arg(vikoja)
+                       : QStringLiteral("Builds checked %1").arg(klo),
+                vikoja > 0);
+    }
+    if (kesken)
+        m_seuranta->start();
+    else
+        m_seuranta->stop();
 }
 
 void Paaikkuna::asetaBuilditPaalle(bool paalla)
@@ -537,6 +687,8 @@ void Paaikkuna::asetaBuilditPaalle(bool paalla)
         m_ajastin->start();
     else
         m_ajastin->stop();
+    if (!paalla)
+        m_seuranta->stop();
     if (muuttui) {
         tallenna();
         ilmoita(paalla ? QStringLiteral("Builds module on (Ctrl+B)") : QStringLiteral("Builds module off (Ctrl+B)"));
@@ -572,7 +724,7 @@ void Paaikkuna::avaaValittu(bool kansioon)
         QTreeWidgetItem *it = m_buildit->currentItem();
         if (!it)
             return;
-        const Repo &r = m_sisalto.repot.at(it->data(SRepo, RooliIndeksi).toInt());
+        const Repo r = rivinRepo(it);
         const BuildTila t = m_tilat.value(r.nimi);
         const QString osoite = t.osoite.isEmpty() ? QStringLiteral("https://github.com/%1/actions").arg(r.nimi) : t.osoite;
         QDesktopServices::openUrl(QUrl(osoite));
@@ -607,7 +759,7 @@ void Paaikkuna::avaaJono()
     QTreeWidgetItem *it = m_buildit->currentItem();
     if (!it)
         return;
-    const Repo &r = m_sisalto.repot.at(it->data(SRepo, RooliIndeksi).toInt());
+    const Repo r = rivinRepo(it);
     if (r.jono.isEmpty()) {
         ilmoita(QStringLiteral("No queue file set for %1 (F2 to set)").arg(r.nimi), true);
         return;
@@ -622,7 +774,7 @@ void Paaikkuna::avaaRepo()
     if (!it)
         return;
     QDesktopServices::openUrl(
-        QUrl(QStringLiteral("https://github.com/%1").arg(m_sisalto.repot.at(it->data(SRepo, RooliIndeksi).toInt()).nimi)));
+        QUrl(QStringLiteral("https://github.com/%1").arg(rivinRepo(it).nimi)));
 }
 
 void Paaikkuna::lisaaKohde(Osio osio, const Kohde &k)
@@ -643,14 +795,13 @@ void Paaikkuna::lisaa()
         RepoDialogi d(QStringLiteral("Add repository"), Repo{QStringLiteral("s2000591/"), {}}, this);
         if (d.exec() != QDialog::Accepted)
             return;
+        poistaLoydetyista(d.repo().nimi);
         m_sisalto.repot.append(d.repo());
         taytaBuildit();
-        m_buildit->setCurrentItem(m_buildit->topLevelItem(m_buildit->topLevelItemCount() - 1));
+        m_buildit->setCurrentItem(m_buildit->topLevelItem(m_sisalto.repot.size() - 1));
         tallenna();
-        if (m_sisalto.builditPaalla) {
-            ++m_kesken;
-            m_haku->hae(d.repo().nimi);
-        }
+        if (m_sisalto.builditPaalla)
+            haeTila(d.repo().nimi);
         return;
     }
     KohdeDialogi d(o == Osio::Linkit ? QStringLiteral("Add link") : QStringLiteral("Add app"), Kohde{}, this);
@@ -667,17 +818,23 @@ void Paaikkuna::muokkaa()
         if (!it)
             return;
         const int i = it->data(SRepo, RooliIndeksi).toInt();
-        RepoDialogi d(QStringLiteral("Edit repository"), m_sisalto.repot.at(i), this);
+        const Repo vanha = rivinRepo(it);
+        const bool loydetty = onLoydetty(it);
+        RepoDialogi d(loydetty ? QStringLiteral("Keep repository") : QStringLiteral("Edit repository"), vanha, this);
         if (d.exec() != QDialog::Accepted)
             return;
-        const bool uusiNimi = d.repo().nimi != m_sisalto.repot.at(i).nimi;
-        m_sisalto.repot[i] = d.repo();
+        // Dialogin aikana löydetyt ovat voineet päivittyä; oma lista muuttuu vain käyttäjän toimista.
+        if (loydetty) {
+            poistaLoydetyista(vanha.nimi);
+            poistaLoydetyista(d.repo().nimi);
+            m_sisalto.repot.append(d.repo());
+        } else {
+            m_sisalto.repot[i] = d.repo();
+        }
         taytaBuildit();
         tallenna();
-        if (uusiNimi && m_sisalto.builditPaalla) {
-            ++m_kesken;
-            m_haku->hae(d.repo().nimi);
-        }
+        if (d.repo().nimi != vanha.nimi && m_sisalto.builditPaalla)
+            haeTila(d.repo().nimi);
         return;
     }
     QListWidgetItem *it = lista(o)->currentItem();
@@ -699,6 +856,10 @@ void Paaikkuna::siirra(int suunta)
         QTreeWidgetItem *it = m_buildit->currentItem();
         if (!it)
             return;
+        if (onLoydetty(it)) {
+            ilmoita(QStringLiteral("Found automatically: F2 keeps it in your own list, then it can be moved"), true);
+            return;
+        }
         const int i = m_buildit->indexOfTopLevelItem(it), j = i + suunta;
         if (j < 0 || j >= m_sisalto.repot.size())
             return;
@@ -726,7 +887,7 @@ void Paaikkuna::poista(bool kysy)
     if (o == Osio::Buildit) {
         if (QTreeWidgetItem *it = m_buildit->currentItem()) {
             i = m_buildit->indexOfTopLevelItem(it);
-            nimi = m_sisalto.repot.at(i).nimi;
+            nimi = rivinRepo(it).nimi;
         }
     } else if (QListWidgetItem *it = lista(o)->currentItem()) {
         i = it->data(RooliIndeksi).toInt();
@@ -742,7 +903,10 @@ void Paaikkuna::poista(bool kysy)
                != QMessageBox::Yes)
         return;
     if (o == Osio::Buildit) {
-        m_sisalto.repot.removeAt(i);
+        // Nimen mukaan: löydetyt rivit ovat voineet vaihtua kysymyksen aikana.
+        m_sisalto.repot.removeIf([&](const Repo &r) { return r.nimi == nimi; });
+        poistaLoydetyista(nimi);
+        m_sisalto.piilotetut.append(nimi);  // ei takaisin itsestään; Ins tuo takaisin
         taytaBuildit();
     } else {
         kohteet(o).removeAt(i);
@@ -764,7 +928,8 @@ void Paaikkuna::naytaOhje()
                        "<tr><td><b>Ctrl+Enter</b></td><td>Builds: open the repository</td></tr>"
                        "<tr><td><b>Ins / F2 / Del</b></td><td>Add / edit / remove (only from Kotiruutu)</td></tr>"
                        "<tr><td><b>Ctrl+arrows</b></td><td>Move the selected item</td></tr>"
-                       "<tr><td><b>F5</b></td><td>Refresh builds</td></tr>"
+                       "<tr><td><b>F5</b></td><td>Refresh builds (running ones are checked every minute)</td></tr>"
+                       "<tr><td><b>N</b></td><td>Builds: recently changed repositories on / off (in italics; F2 keeps, Del hides)</td></tr>"
                        "<tr><td><b>Ctrl+B</b></td><td>Builds module on / off</td></tr>"
                        "<tr><td><b>Ctrl+T</b></td><td>Theme: Light / Dark / System</td></tr>"
                        "<tr><td><b>Ctrl+Shift+T</b></td><td>All themes (arrows preview, Enter keeps, Esc cancels)</td></tr>"
@@ -792,9 +957,7 @@ void Paaikkuna::naytaTeema(const QString &nimi)
     taytaLinkit();
     for (int i = 0; i < m_buildit->topLevelItemCount(); ++i) {
         QTreeWidgetItem *it = m_buildit->topLevelItem(i);
-        const int r = it->data(SRepo, RooliIndeksi).toInt();
-        if (r >= 0 && r < m_sisalto.repot.size())
-            naytaTila(it, m_tilat.value(m_sisalto.repot.at(r).nimi));
+        naytaTila(it, m_tilat.value(rivinRepo(it).nimi));
     }
 }
 

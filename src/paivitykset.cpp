@@ -10,7 +10,7 @@
 
 namespace paivitykset {
 
-static QString omistaja()
+QString omistaja()
 {
     return QStringLiteral("s2000591");
 }
@@ -27,7 +27,7 @@ Lahde ohjelmanLahde(const QString &kohde)
         return {};
     if (nimi == QLatin1String("lipasto"))
         return {omistaja() + QStringLiteral("/photos"), QStringLiteral("scripts/hae-lipasto.ps1")};
-    return {omistaja() + QLatin1Char('/') + nimi, QStringLiteral("scripts/hae-%1.ps1").arg(nimi)};
+    return reponLahde(omistaja() + QLatin1Char('/') + nimi);
 }
 
 Lahde reponLahde(const QString &repo)
@@ -37,7 +37,17 @@ Lahde reponLahde(const QString &repo)
         return {};
     if (nimi == QLatin1String("photos"))
         return {repo, QStringLiteral("scripts/hae-lipasto.ps1")};
-    return {repo, QStringLiteral("scripts/hae-%1.ps1").arg(nimi)};
+    Lahde l{repo, QStringLiteral("scripts/hae-%1.ps1").arg(nimi)};
+    if (nimi == QLatin1String("loimi"))
+        l.tyonkulku = QStringLiteral("Loimi Windows");
+    return l;
+}
+
+QString paikallinenSkripti(const QString &repo, const QString &kansio)
+{
+    const QString nimi = repo.section(QLatin1Char('/'), 1).toLower();
+    const QString polku = QDir(kansio).filePath(QStringLiteral("hae-%1.bat").arg(nimi));
+    return !nimi.isEmpty() && QFileInfo(polku).isFile() ? polku : QString();
 }
 
 Tila vertaa(const QDateTime &exeMuokattu, const QDateTime &uusinBuildAlkoi)
@@ -76,6 +86,14 @@ void SkriptinAjo::aja(const paivitykset::Lahde &lahde)
     connect(p, &QProcess::finished, this, [this, p, lahde, tiedosto](int koodi, QProcess::ExitStatus) {
         p->deleteLater();
         if (koodi != 0) {
+            // Repossa ei ole skriptiä: koneen oma C:\dev\hae-<nimi>.bat, jos sellainen on.
+            const QString oma = paivitykset::paikallinenSkripti(lahde.repo, m_paikalliset);
+            if (!oma.isEmpty()) {
+                QString v;
+                const bool ok = kaynnistys::kaynnista(Kohde{QString(), oma, {}}, &v);
+                emit valmis(lahde.repo, ok, ok ? QStringLiteral("Running %1").arg(QDir::toNativeSeparators(oma)) : v);
+                return;
+            }
             const QString virhe = QString::fromUtf8(p->readAllStandardError()).trimmed().section(QLatin1Char('\n'), 0, 0);
             emit valmis(lahde.repo, false,
                         QStringLiteral("Could not get %1 from %2: %3").arg(lahde.skripti, lahde.repo, virhe));

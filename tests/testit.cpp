@@ -222,6 +222,46 @@ private slots:
         QCOMPARE(buildit::jasenna("not json").tila, BuildTila::Tila::Virhe);
     }
 
+    void viimeisetRepot()
+    {
+        const QByteArray j = R"([{"nameWithOwner":"o/vanha","pushedAt":"2026-12-01T10:00:00Z"},
+            {"nameWithOwner":"o/a","pushedAt":"2026-12-28T10:00:00Z"},
+            {"nameWithOwner":"o/b","pushedAt":"2026-12-30T10:00:00Z"}])";
+        const QDateTime alku = QDateTime::fromString(QStringLiteral("2026-12-16T10:00:00Z"), Qt::ISODate);
+        bool ok = false;
+        QCOMPARE(buildit::viimeisetRepot(j, alku, &ok), (QStringList{QStringLiteral("o/b"), QStringLiteral("o/a")}));
+        QVERIFY(ok);
+        QVERIFY(buildit::viimeisetRepot("not json", alku, &ok).isEmpty());
+        QVERIFY(!ok);
+    }
+
+    void hakujonoVastaaJokaiseen()
+    {
+        // Enemmän hakuja kuin rinnakkaisia paikkoja: jokaisesta täsmälleen yksi vastaus.
+        BuildHaku h;
+        h.setGh(QStringLiteral("ei-gh-testeissa"));
+        QSignalSpy spy(&h, &BuildHaku::valmis);
+        const int n = BuildHaku::Rinnakkain * 3 + 1;
+        for (int i = 0; i < n; ++i)
+            h.hae(QString::number(i));
+        QTRY_COMPARE_WITH_TIMEOUT(spy.count(), n, 10000);
+        QTest::qWait(50);
+        QCOMPARE(spy.count(), n);
+    }
+
+    void loimenPaivitys()
+    {
+        using namespace paivitykset;
+        QCOMPARE(ohjelmanLahde(QStringLiteral("C:\\dev\\loimi\\Loimi.exe")).tyonkulku, QStringLiteral("Loimi Windows"));
+        QCOMPARE(reponLahde(QStringLiteral("s2000591/vihko")).tyonkulku, QStringLiteral("Build"));
+        QTemporaryDir d;
+        QVERIFY(paikallinenSkripti(QStringLiteral("s2000591/loimi"), d.path()).isEmpty());
+        QFile f(d.filePath(QStringLiteral("hae-loimi.bat")));
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.close();
+        QCOMPARE(paikallinenSkripti(QStringLiteral("s2000591/loimi"), d.path()), f.fileName());
+    }
+
     void paivitystenLahteet()
     {
         using namespace paivitykset;

@@ -64,6 +64,7 @@ QList<Kohde> loydetytOhjelmat()
         {QStringLiteral("Lipasto"), QStringLiteral("C:/dev/lipasto/Lipasto.exe")},
         {QStringLiteral("Vihko"), QStringLiteral("C:/dev/vihko/Vihko.exe")},
         {QStringLiteral("Ullakko"), QStringLiteral("C:/dev/ullakko/Ullakko.exe")},
+        {QStringLiteral("Loimi"), QStringLiteral("C:/dev/loimi/Loimi.exe")},
     };
     for (const auto &o : omat)
         if (QFileInfo::exists(o.second))
@@ -153,6 +154,10 @@ Sisalto lue(const QString &polku, bool *ok, QString *virhe)
     s.teema = teemat::normalisoi(j.value(QStringLiteral("theme")).toString());
     const QJsonObject moduulit = j.value(QStringLiteral("modules")).toObject();
     s.muistioPaalla = moduulit.value(QStringLiteral("notes")).toBool(false);
+    s.loydaRepot = moduulit.value(QStringLiteral("recentRepos")).toBool(true);
+    for (const QJsonValue &v : j.value(QStringLiteral("hiddenRepos")).toArray())
+        if (!v.toString().isEmpty())
+            s.piilotetut.append(v.toString());
     const QString mr = j.value(QStringLiteral("notesRepo")).toString();
     if (!mr.isEmpty())
         s.muistioRepo = mr;
@@ -175,7 +180,10 @@ bool kirjoita(const QString &polku, const Sisalto &s, QString *virhe)
         {QStringLiteral("repos"), repot},
         {QStringLiteral("theme"), teemat::normalisoi(s.teema)},
         {QStringLiteral("notesRepo"), s.muistioRepo},
-        {QStringLiteral("modules"), QJsonObject{{QStringLiteral("builds"), s.builditPaalla}, {QStringLiteral("notes"), s.muistioPaalla}}},
+        {QStringLiteral("hiddenRepos"), QJsonArray::fromStringList(s.piilotetut)},
+        {QStringLiteral("modules"), QJsonObject{{QStringLiteral("builds"), s.builditPaalla},
+                                                {QStringLiteral("recentRepos"), s.loydaRepot},
+                                                {QStringLiteral("notes"), s.muistioPaalla}}},
     };
     QDir().mkpath(QFileInfo(polku).absolutePath());
     // QSaveFile: kirjoitus väliaikaistiedostoon ja vaihto vasta lopuksi, joten kaatuminen

@@ -14,6 +14,7 @@ struct Lahde
 {
     QString repo;     // omistaja/nimi
     QString skripti;  // polku repossa, esim. scripts/hae-vihko.ps1
+    QString tyonkulku = QStringLiteral("Build");  // workflow, jonka buildiin asennettua verrataan
     bool kelpaa() const { return !repo.isEmpty() && !skripti.isEmpty(); }
 };
 
@@ -22,6 +23,10 @@ struct Lahde
 Lahde ohjelmanLahde(const QString &kohde);
 // Repoa vastaava skripti (Builds-rivin U): scripts/hae-<nimi>.ps1, photos -> hae-lipasto.ps1.
 Lahde reponLahde(const QString &repo);
+
+QString omistaja();  // GitHub-tili, jonka repoja Kotiruutu seuraa
+// Koneella oleva hakuskripti, jos repossa ei ole omaa (Loimi): <kansio>/hae-<nimi>.bat, tyhjä = ei ole.
+QString paikallinenSkripti(const QString &repo, const QString &kansio = QStringLiteral("C:/dev"));
 
 enum class Tila { Tuntematon, AjanTasalla, Uudempi, EiAsennettu };
 // Uudempi, jos uusin onnistunut build alkoi asennetun exen jälkeen (exe syntyy buildin aikana,
@@ -39,6 +44,7 @@ public:
     void aja(const paivitykset::Lahde &lahde);
     void setGh(const QString &ohjelma) { m_gh = ohjelma; }
     void setKansio(const QString &kansio) { m_kansio = kansio; }  // testit
+    void setPaikalliset(const QString &kansio) { m_paikalliset = kansio; }  // testit
 
 signals:
     void valmis(const QString &repo, bool ok, const QString &viesti);
@@ -46,4 +52,5 @@ signals:
 private:
     QString m_gh = QStringLiteral("gh");
     QString m_kansio;
+    QString m_paikalliset = QStringLiteral("C:/dev");
 };

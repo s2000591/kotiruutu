@@ -4,6 +4,9 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QProcess>
+#include <QTimer>
+
+#include <algorithm>
 
 namespace buildit {
 
@@ -95,45 +98,143 @@ QString ika(const QDateTime &aika, const QDateTime &nyt)
     return QStringLiteral("%1 d ago").arg(s / 86400);
 }
 
+bool kesken(BuildTila::Tila t)
+{
+    return t == BuildTila::Tila::Kaynnissa || t == BuildTila::Tila::Jonossa;
+}
+
+QStringList viimeisetRepot(const QByteArray &ghJson, const QDateTime &alku, bool *ok)
+{
+    QJsonParseError jv;
+    const QJsonDocument d = QJsonDocument::fromJson(ghJson, &jv);
+    const bool kelpaa = jv.error == QJsonParseError::NoError && d.isArray();
+    if (ok)
+        *ok = kelpaa;
+    if (!kelpaa)
+        return {};
+    QList<QPair<QDateTime, QString>> loydetyt;
+    for (const QJsonValue &v : d.array()) {
+        const QString nimi = v.toObject().value(QStringLiteral("nameWithOwner")).toString();
+        const QDateTime aika = QDateTime::fromString(v.toObject().value(QStringLiteral("pushedAt")).toString(), Qt::ISODate);
+        if (!nimi.isEmpty() && aika.isValid() && aika >= alku)
+            loydetyt.append({aika, nimi});
+    }
+    std::sort(loydetyt.begin(), loydetyt.end(), [](const auto &a, const auto &b) {
+        return a.first != b.first ? a.first > b.first : a.second < b.second;
+    });
+    QStringList tulos;
+    for (const auto &l : loydetyt)
+        tulos.append(l.second);
+    return tulos;
+}
+
 } // namespace buildit
 
-BuildHaku::BuildHaku(QObject *parent) : QObject(parent) {}
+namespace {
 
-BuildHaku::~BuildHaku()
+constexpr int Aikaraja = 60 * 1000;  // jumittunut gh lopetetaan, jotta jono ei pysähdy
+
+void pysaytaLapset(QObject *o)
 {
-    for (QProcess *p : findChildren<QProcess *>()) {
-        p->disconnect(this);
+    for (QProcess *p : o->findChildren<QProcess *>()) {
+        p->disconnect(o);
         p->kill();
         p->waitForFinished(1000);
     }
 }
 
-void BuildHaku::hae(const QString &repo)
+} // namespace
+
+BuildHaku::BuildHaku(QObject *parent) : QObject(parent) {}
+
+BuildHaku::~BuildHaku()
 {
+    m_jono.clear();
+    pysaytaLapset(this);
+}
+
+void BuildHaku::hae(const QString &repo, const QStringList &lisaehdot)
+{
+    m_jono.enqueue({repo, lisaehdot});
+    seuraava();
+}
+
+void BuildHaku::seuraava()
+{
+    while (m_ajossa < Rinnakkain && !m_jono.isEmpty()) {
+        ++m_ajossa;
+        kaynnista(m_jono.dequeue());
+    }
+}
+
+void BuildHaku::valmistui(const QString &repo, const BuildTila &tila)
+{
+    --m_ajossa;
+    emit valmis(repo, tila);
+    seuraava();
+}
+
+void BuildHaku::kaynnista(const Pyynto &pyynto)
+{
+    const QString repo = pyynto.repo;
     auto *p = new QProcess(this);
     connect(p, &QProcess::errorOccurred, this, [this, p, repo](QProcess::ProcessError e) {
         if (e != QProcess::FailedToStart)
             return;  // muut virheet tulevat finished-signaalin kautta
+        p->deleteLater();
         BuildTila t;
         t.tila = BuildTila::Tila::Virhe;
         t.virhe = QStringLiteral("GitHub CLI not found: winget install GitHub.cli, then gh auth login");
-        emit valmis(repo, t);
-        p->deleteLater();
+        // Jonon kautta: virhe voi tulla jo start()-kutsun sisällä.
+        QMetaObject::invokeMethod(this, [this, repo, t] { valmistui(repo, t); }, Qt::QueuedConnection);
     });
-    connect(p, &QProcess::finished, this, [this, p, repo](int koodi, QProcess::ExitStatus) {
+    connect(p, &QProcess::finished, this, [this, p, repo](int koodi, QProcess::ExitStatus loppu) {
+        p->deleteLater();
         BuildTila t;
-        if (koodi == 0) {
+        if (loppu == QProcess::NormalExit && koodi == 0) {
             t = buildit::jasenna(p->readAllStandardOutput());
         } else {
             t.tila = BuildTila::Tila::Virhe;
             const QString viesti = QString::fromUtf8(p->readAllStandardError()).trimmed();
-            t.virhe = viesti.isEmpty() ? QStringLiteral("gh failed (exit %1)").arg(koodi) : viesti.section(QLatin1Char('\n'), 0, 0);
+            t.virhe = loppu != QProcess::NormalExit ? QStringLiteral("gh did not answer")
+                      : viesti.isEmpty()            ? QStringLiteral("gh failed (exit %1)").arg(koodi)
+                                                    : viesti.section(QLatin1Char('\n'), 0, 0);
         }
-        emit valmis(repo, t);
-        p->deleteLater();
+        valmistui(repo, t);
     });
+    QTimer::singleShot(Aikaraja, p, [p] { p->kill(); });
     p->start(m_gh, QStringList{QStringLiteral("run"), QStringLiteral("list"), QStringLiteral("-R"), repo,
                                QStringLiteral("-L"), QStringLiteral("1"), QStringLiteral("--json"),
                                QString::fromLatin1(buildit::ghKentat())}
-                       + m_suodatin);
+                       + m_suodatin + pyynto.ehdot);
+}
+
+RepoLuettelo::RepoLuettelo(QObject *parent) : QObject(parent) {}
+
+RepoLuettelo::~RepoLuettelo()
+{
+    pysaytaLapset(this);
+}
+
+void RepoLuettelo::hae(const QString &omistaja, const QDateTime &alku)
+{
+    auto *p = new QProcess(this);
+    connect(p, &QProcess::errorOccurred, this, [this, p](QProcess::ProcessError e) {
+        if (e != QProcess::FailedToStart)
+            return;
+        p->deleteLater();
+        QMetaObject::invokeMethod(this, [this] { emit valmis(false, {}); }, Qt::QueuedConnection);
+    });
+    connect(p, &QProcess::finished, this, [this, p, alku](int koodi, QProcess::ExitStatus loppu) {
+        p->deleteLater();
+        bool ok = loppu == QProcess::NormalExit && koodi == 0;
+        QStringList repot;
+        if (ok)
+            repot = buildit::viimeisetRepot(p->readAllStandardOutput(), alku, &ok);
+        emit valmis(ok, repot);
+    });
+    QTimer::singleShot(Aikaraja, p, [p] { p->kill(); });
+    p->start(m_gh, {QStringLiteral("repo"), QStringLiteral("list"), omistaja, QStringLiteral("--limit"), QStringLiteral("200"),
+                    QStringLiteral("--no-archived"), QStringLiteral("--source"), QStringLiteral("--json"),
+                    QStringLiteral("nameWithOwner,pushedAt")});
 }

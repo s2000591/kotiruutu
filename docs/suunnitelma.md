@@ -53,7 +53,8 @@ tärkeä alusta asti.
   laitehallinta ja ympäristömuuttujat. Oletukset saa takaisin kontekstivalikosta.
 - **Builds:** jokaisen repon viimeisin GitHub Actions -ajo (`gh run list -L 1`), haku
   käynnistyksessä, F5:llä ja 10 minuutin välein. Enter avaa ajon sivun, Q jonotiedoston
-  GitHubissa, Ctrl+Enter repon.
+  GitHubissa, Ctrl+Enter repon. Oman listan jälkeen tulevat itsestään 14 päivän aikana muuttuneet
+  repot (v0.6.0, N). Kesken olevat buildit tarkistetaan minuutin välein.
 - **Käynnistys:** Windowsissa ShellExecute, joka hoitaa .exe-, .lnk-, .cpl- ja .msc-tiedostot,
   kansiot ja ms-settings:-osoitteet. %YMPÄRISTÖMUUTTUJAT% laajennetaan.
 
@@ -69,7 +70,8 @@ Ikkunan koko ja paikka Windowsin rekisterissä (QSettings).
   "links": [{ "name": "Environment variables", "target": "rundll32.exe",
               "arguments": "sysdm.cpl,EditEnvironmentVariables" }],
   "repos": [{ "repo": "s2000591/pum", "queue": "docs/PALAUTE.md" }],
-  "modules": { "builds": true }
+  "hiddenRepos": [],
+  "modules": { "builds": true, "recentRepos": true }
 }
 ```
 
@@ -82,7 +84,8 @@ repo `s2000591/<nimi>`, skripti `scripts/hae-<nimi>.ps1`; poikkeus Lipasto → `
 Vertailu: exe syntyy oman buildinsa aikana, joten jos uusimman onnistuneen buildin alku on exen
 aikaleimaa myöhempi, tarjolla on uudempi. Skripti haetaan aina tuoreena GitHubista
 (%APPDATA%\…\Kotiruutu\scripts) ja ajetaan näkyvässä PowerShell-ikkunassa, koska skriptit
-kertovat etenemisensä ja kysyvät käynnistyksestä.
+kertovat etenemisensä ja kysyvät käynnistyksestä. Jos repossa ei ole skriptiä (Loimi), ajetaan
+koneen oma `C:\dev\hae-<nimi>.bat` (v0.6.0).
 
 ## 6. Muistio (Notes-moduuli, v0.3.0)
 
